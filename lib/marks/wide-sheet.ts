@@ -39,6 +39,9 @@ export type WideBlock = {
   columns: WideColumn[]
   /** index of the FACULTY column, or -1 */
   facultyCol: number
+  /** where the G.R. and the student's name are (a Section column in front of them moves both) */
+  grCol: number
+  nameCol: number
   students: WideStudentRow[]
 }
 
@@ -120,7 +123,7 @@ function isHeaderRow(row: string[], parseDate: (s: string) => string | null): bo
   return dates >= 1 && /^(sr|s\.?no|serial|gr|g\.?r)/i.test((row[0] || row[1] || '').trim())
 }
 
-const IS_TITLE = /^(sr|s.?no|serial|gr|g.?r)/i
+const IS_TITLE = /^(sr|s\.?no|serial|gr|g\.?r)/i
 // The newer layout: subject names on the first row (Sr # | Gr # | Name | FACULTY | MATH / BIOLOGY | …), the dates on
 // the next row and the totals under that. The row itself holds no date.
 function isTitleRow(rows: string[][], r: number, parseDate: (s: string) => string | null): boolean {
@@ -163,14 +166,19 @@ export function parseWideSheets(sheets: WideGrid[], parseDate: (s: string) => st
           })
         }
         const facultyCol = subjectRow.findIndex((t, i) => i >= 3 && /^faculty$/i.test((t ?? '').trim()))
-        current = { sheet: sheet.name, headerRow: r + 1, columns, facultyCol, students: [] }
+        // Sr # | Gr # | Name — or Sr # | Section | Gr # | Name: find them by their titles, not by position.
+        const titles = dateFirst ? row : subjectRow
+        const findTitle = (re: RegExp) => titles.findIndex((t, i) => i < 5 && re.test((t ?? '').trim()))
+        const gi = findTitle(/^g\.?r(\b|$)/i)
+        const ni = findTitle(/^name/i)
+        current = { sheet: sheet.name, headerRow: r + 1, columns, facultyCol, grCol: gi >= 0 ? gi : 1, nameCol: ni >= 0 ? ni : 2, students: [] }
         blocks.push(current)
         r += 2
         continue
       }
       if (!current) continue
-      const gr = (row[1] ?? '').trim()
-      const name = (row[2] ?? '').trim()
+      const gr = (row[current.grCol] ?? '').trim()
+      const name = (row[current.nameCol] ?? '').trim()
       if (!gr && !name) continue
       if (/^name of student/i.test(name)) continue
       current.students.push({ row: r + 1, gr, name, values: current.columns.map((c) => (row[c.col] ?? '').trim()), faculty: current.facultyCol >= 0 ? (row[current.facultyCol] ?? '').trim() : '' })

@@ -16,6 +16,9 @@ export type ClassMark = {
   exam: string
   score: number
   max: number
+  /** the day the test was held (YYYY-MM-DD) and its type — together they let a test be opened again for editing */
+  examDate: string
+  examType: string
 }
 
 export async function fetchClassMarks(grade: string, section: string): Promise<ClassMark[]> {
@@ -38,7 +41,7 @@ export async function fetchClassMarks(grade: string, section: string): Promise<C
   const marks = await fetchAllRows((from, to) =>
     supabase
       .from('marks')
-      .select('id, student_id, subject, exam_type, score, max_score, tests(title)')
+      .select('id, student_id, subject, exam_type, exam_date, score, max_score, tests(title)')
       .in('student_id', studentIds)
       .order('created_at', { ascending: false })
       .order('id')
@@ -58,6 +61,8 @@ export async function fetchClassMarks(grade: string, section: string): Promise<C
       exam: m.exam_type === 'custom' && m.tests?.title ? m.tests.title : (EXAM_TYPE_LABEL[m.exam_type] ?? m.exam_type),
       score: m.score,
       max: m.max_score,
+      examDate: m.exam_date,
+      examType: m.exam_type,
     }
   })
 }

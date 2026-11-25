@@ -6,7 +6,7 @@ import { loadStudentLookup, resolveStudent } from '@/lib/uploads/students'
 import { gridToRows, parseDate, pick, readWorkbook, todayIso, type Grid } from '@/lib/uploads/sheet'
 import { facultyFromSheet, parseCell, parseWideSheets, type WideBlock } from '@/lib/marks/wide-sheet'
 import { dateInMonth, monthOptionLabel } from '@/lib/reports/months'
-import { buildMatcher, gradesForSheet, type MatchStudent } from '@/lib/marks/student-match'
+import { buildMatcher, grKey, gradesForSheet, isStrongAgreement, nameAgreement, type MatchStudent } from '@/lib/marks/student-match'
 import { EXAM_LABEL, type ExamType, type MarksUploadResult, type UploadRowError } from '@/lib/marks/upload-types'
 import { chooseAlternative, isKnownAbbreviation, subjectNameFor, totalFor, type SubjectEntry } from '@/lib/marks/wide-subjects'
 
@@ -88,6 +88,24 @@ async function loadMatchStudents(supabase: SupabaseClient<Database>): Promise<Ma
   return out
 }
 
+// Students who are in the system but cannot take marks: made inactive, or deleted. They are only used to give the
+// real reason when a G.R. in the sheet belongs to one of them ("inactive" instead of "not in the system").
+async function loadUnavailableStudents(supabase: SupabaseClient<Database>): Promise<{ gr: string | null; fullName: string; reason: 'inactive' | 'deleted' }[]> {
+  const out: { gr: string | null; fullName: string; reason: 'inactive' | 'deleted' }[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from('students')
+      .select('full_name, gr_number, status, deleted_at')
+      .or('deleted_at.not.is.null,status.neq.active')
+      .order('id')
+      .range(from, from + 999)
+    if (error) return out
+    for (const s of data ?? []) out.push({ gr: s.gr_number, fullName: s.full_name.trim(), reason: s.deleted_at ? 'deleted' : 'inactive' })
+    if (!data || data.length < 1000) break
+  }
+  return out
+}
+
 function addEntry(
   groups: GroupMap,
   seen: Map<string, { score: number; max: number; row: number }>,
@@ -114,7 +132,7 @@ function addEntry(
 // ---- wide "one column per test" result sheets --------------------------------
 
 async function planWide(supabase: SupabaseClient<Database>, blocks: WideBlock[], opts: UploadOptions): Promise<{ ok: true; plan: Plan } | { ok: false; error: string }> {
-  const [students, subjects] = await Promise.all([loadMatchStudents(supabase), loadSubjects(supabase)])
+  const [students, subjects, unavailable] = await Promise.all([loadMatchStudents(supabase), loadSubjects(supabase), loadUnavailableStudents(supabase)])
   const match = buildMatcher(students, { grOnly: true })
   const today = todayIso()
 
@@ -144,7 +162,18 @@ async function planWide(supabase: SupabaseClient<Database>, blocks: WideBlock[],
     for (const s of block.students) {
       totalRows++
       const m = match(s.gr, s.name, gradesForSheet(block.sheet))
-      if (!m.ok) { errors.push({ row: s.row, message: `${where}${m.error}` }); continue }
+      if (!m.ok) {
+        let message = m.error
+        if (message.includes('is not in the system')) {
+          // Say WHY: the student may exist but be inactive/deleted, or be saved under a slightly different G.R.
+          const off = unavailable.find((u) => u.gr && grKey(u.gr) === grKey(s.gr)) ?? unavailable.find((u) => { const a = nameAgreement(s.name, u.fullName); return isStrongAgreement(a) && a.ratio >= 0.85 && a.hits >= 2 })
+          const close = students.map((st) => ({ st, a: nameAgreement(s.name, st.fullName) })).filter((x) => isStrongAgreement(x.a) && x.a.ratio >= 0.85 && x.a.hits >= 2).sort((x, y) => y.a.hits - x.a.hits)[0]
+          if (off) message = `G.R. "${s.gr}" (${s.name}): this student is ${off.reason === 'deleted' ? 'DELETED' : 'INACTIVE'} in the system (${off.fullName}, GR ${off.gr ?? '—'}) — marks not saved. Make the student active again, then upload again.`
+          else if (close) message = `G.R. "${s.gr}" (${s.name}) is not in the system under that G.R. — the system has ${close.st.fullName} with GR ${close.st.gr ?? '—'}. Correct the G.R. (in the sheet or on the student's record) — marks not saved.`
+        }
+        errors.push({ row: s.row, message: `${where}${message}` })
+        continue
+      }
       const st = m.student
       if (!warnedStudent.has(`${st.id}|${s.row}`)) {
         warnedStudent.add(`${st.id}|${s.row}`)
@@ -167,6 +196,11 @@ async function planWide(supabase: SupabaseClient<Database>, blocks: WideBlock[],
         const cell = parseCell(raw)
         if (cell.kind === 'blank') return
         if (cell.kind === 'no-mark') { noMark++; return }
+        // Class 9 sheets have a Biology column and a Computer column; a student takes one of them and has 0 in the other.
+        // That 0 is "does not take this subject", not a mark, so it is not saved.
+        if (cell.kind === 'score' && cell.score === 0 && col.alts.length === 1 && sheetFaculty) {
+          if ((col.alts[0] === 'B' && sheetFaculty !== 'Pre-Medical') || (col.alts[0] === 'CM' && sheetFaculty !== 'Computer Science')) { noMark++; return }
+        }
         if (cell.kind === 'error') { errors.push({ row: s.row, message: `${where}${st.fullName} · ${col.date} ${col.header}: ${cell.message}` }); return }
 
         const chosen = chooseAlternative(col.alts, { grade: st.grade, stream: sheetFaculty ?? st.stream })

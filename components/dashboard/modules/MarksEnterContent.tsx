@@ -23,16 +23,20 @@ type Props = {
   roster: EnterRosterStudent[]
   /** Every grade's real subject list — the subject picker follows the selected grade. */
   subjects: Subject[]
+  /** Opened from a class's mark list ("Edit"): which class, subject and test to show, with its saved marks filled in. */
+  initial?: { grade?: string; section?: string; subject?: string; examType?: string; examDate?: string }
 }
 
-export default function MarksEnterContent({ basePath = '/marks', roster: fullRoster, subjects }: Props) {
-  const [grade, setGrade] = useState(GRADES[0])
-  const [section, setSection] = useState(sectionsForGrade(GRADES[0])[0])
-  const [subject, setSubject] = useState('')
+export default function MarksEnterContent({ basePath = '/marks', roster: fullRoster, subjects, initial }: Props) {
+  const startGrade = (GRADES as readonly string[]).includes(initial?.grade ?? '') ? (initial!.grade as (typeof GRADES)[number]) : GRADES[0]
+  const startSection = (sectionsForGrade(startGrade) as readonly string[]).includes(initial?.section ?? '') ? (initial!.section as ReturnType<typeof sectionsForGrade>[number]) : sectionsForGrade(startGrade)[0]
+  const [grade, setGrade] = useState(startGrade)
+  const [section, setSection] = useState(startSection)
+  const [subject, setSubject] = useState(initial?.subject ?? '')
   const [maxScore, setMaxScore] = useState('100')
   const todayIso = new Date().toISOString().slice(0, 10)
-  const [examDate, setExamDate] = useState(todayIso)
-  const [examType, setExamType] = useState<'monthly' | 'half_yearly' | 'final'>(EXAM_TYPES[0].value)
+  const [examDate, setExamDate] = useState(/^\d{4}-\d{2}-\d{2}$/.test(initial?.examDate ?? '') && initial!.examDate! <= todayIso ? initial!.examDate! : todayIso)
+  const [examType, setExamType] = useState<'monthly' | 'half_yearly' | 'final'>(EXAM_TYPES.find((e) => e.value === initial?.examType)?.value ?? EXAM_TYPES[0].value)
   const [scores, setScores] = useState<Record<string, string>>({})
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [error, setError] = useState('')

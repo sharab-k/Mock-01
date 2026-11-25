@@ -222,3 +222,19 @@ describe('the newer layout: subject names first, then dates, then totals, with a
     expect(facultyFromSheet('CHEMISTRY / COMPUTER')).toBeNull()
   })
 })
+
+describe('a Section column in front of the G.R. (the Class IX sheets)', () => {
+  const grid = {
+    name: 'May 2026',
+    rows: [
+      ['Sr #', 'Section', 'Gr #', 'Name of students', 'FACULTY', 'BIOLOGY', 'COMPUTER'],
+      ['', '', '', '', '', '2026-05-11', '2026-05-11'],
+      ['', '', '', '', '', 'T=25', 'T=25'],
+      ['1', 'IX G1', 'N 103', 'Maryum Shahzad', 'MEDICAL', '18', '0'],
+    ],
+  }
+  it('finds the G.R. and the name by their titles, not by position', () => {
+    const [b] = parseWideSheets([grid], parseDate)
+    expect(b.students[0]).toMatchObject({ gr: 'N 103', name: 'Maryum Shahzad', faculty: 'MEDICAL', values: ['18', '0'] })
+  })
+})

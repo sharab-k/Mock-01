@@ -34,6 +34,8 @@ export type ClassMark = {
   exam: string
   score: number
   max: number
+  examDate: string
+  examType: string
 }
 
 const ALL_EXAM_TYPES = ['All Exams', 'Monthly', 'Half-Yearly', 'Final']
@@ -193,6 +195,7 @@ export default function MarksClassDetailContent({ grade, section, basePath = '/m
                   <th className="px-3 py-3 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">Subject</th>
                   <th className="px-3 py-3 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">Score</th>
                   <th className="px-3 py-3 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">Grade</th>
+                  <th className="px-3 py-3 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider"><span className="sr-only">Edit</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -213,6 +216,7 @@ export default function MarksClassDetailContent({ grade, section, basePath = '/m
                       <div>
                         <span className="text-[13px] text-neutral-700">{m.subject}</span>
                         <span className={`block mt-0.5 text-[10px] inline-flex items-center px-1.5 py-0.5 rounded-full font-semibold ${EXAM_STYLE[m.exam] ?? ''}`}>{m.exam}</span>
+                        <span className="block mt-0.5 text-[10.5px] font-mono text-neutral-400">{m.examDate}</span>
                       </div>
                     </td>
                     <td className="px-3 py-3.5">
@@ -224,6 +228,17 @@ export default function MarksClassDetailContent({ grade, section, basePath = '/m
                       </div>
                     </td>
                     <td className={`px-3 py-3.5 font-mono text-[13px] ${GRADE_COLOR(letterGrade(m.score, m.max))}`}>{letterGrade(m.score, m.max)}</td>
+                    <td className="px-3 py-3.5 text-right">
+                      {['monthly', 'half_yearly', 'final'].includes(m.examType) && (
+                        <Link
+                          href={`${basePath}/enter?${new URLSearchParams({ grade, section, subject: m.subject, type: m.examType, date: m.examDate }).toString()}`}
+                          className="inline-flex items-center gap-1 text-[12px] font-medium text-ink-600 hover:text-ink-800 no-underline"
+                          aria-label={`Edit ${m.subject} marks of ${m.examDate}`}
+                        >
+                          <PenLine size={12} /> Edit
+                        </Link>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
