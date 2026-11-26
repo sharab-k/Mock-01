@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import ExportClassLink from '@/components/dashboard/ExportClassLink'
+import ClassResultDownload from '@/components/dashboard/modules/ClassResultDownload'
 import StatCard from '@/components/dashboard/StatCard'
 import { ArrowLeft, PenLine, BookOpen, CheckCircle, Users, Upload, X } from 'lucide-react'
 import { letterGrade, gradeTextClass } from '@/lib/marks/letter-grade'
@@ -143,6 +144,8 @@ export default function MarksClassDetailContent({ grade, section, basePath = '/m
           {STATS.map(s => <StatCard key={s.label} {...s} />)}
         </div>
       )}
+
+      <ClassResultDownload grade={grade} section={section} marks={classMarks} />
 
       {/* Marks table */}
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-1 overflow-hidden">

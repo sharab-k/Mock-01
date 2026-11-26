@@ -19,7 +19,7 @@ describe('class marks list: opening a test again to edit it', () => {
     const url = new URL(link.getAttribute('href')!, 'http://x')
     expect(url.pathname).toBe('/super-admin/marks/enter')
     expect(Object.fromEntries(url.searchParams)).toEqual({ grade: '9', section: 'G1', subject: 'Physics', type: 'monthly', date: '2026-05-18' })
-    expect(screen.getByText('2026-05-18')).toBeTruthy()
+    expect(screen.getByText('2026-05-18', { selector: 'td span' })).toBeTruthy()
   })
 
   it('a custom test has no Edit link here (it is edited from its own test page)', () => {

@@ -211,3 +211,38 @@ describe('result-sheet upload by the Super Admin (live)', { timeout: 90_000 }, (
     expect(got).toEqual({ '0|biology': '30/35', '0|physics': '15/20', '1|physics': '0/20' })
   })
 })
+
+describe('downloading one test\'s class result as Excel (live)', { timeout: 90_000 }, () => {
+  const examDate = '2026-03-02'
+  const url = (q: Record<string, string>) => `${APP}/api/marks/export?${new URLSearchParams({ grade: '9', section: 'B1', subject: SUBJECT, date: examDate, ...q })}`
+  const get = (role: R | null, q: Record<string, string> = {}) => fetch(url(q), role ? { headers: { Authorization: `Bearer ${tokens[role]}` } } : undefined)
+
+  beforeAll(async () => {
+    const { error } = await admin.from('marks').insert({ student_id: studentIds[0], subject: SUBJECT, exam_type: 'monthly', term: '2026', exam_date: examDate, score: 17, max_score: 20, recorded_by: ids.marks_admin })
+    if (error) throw error
+  })
+
+  it.each(['marks_admin', 'super_admin'] as const)('%s gets the whole class, with the mark on the right student', async (role) => {
+    const res = await get(role)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-disposition')).toMatch(/result-9-B1-.*2026-03-02\.xlsx/)
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(await res.arrayBuffer())
+    const ws = wb.worksheets[0]
+    const header = (ws.getRow(1).values as string[]).slice(1)
+    const rows: Record<string, unknown>[] = []
+    ws.eachRow((row, n) => { if (n > 1) rows.push(Object.fromEntries(header.map((h, i) => [h, row.getCell(i + 1).value]))) })
+    const mine = rows.find((r) => r['Student Name'] === 'Marks Upload Test 0')
+    expect(mine).toMatchObject({ Subject: SUBJECT, 'Exam Date': examDate, 'Obtained Marks': 17, 'Total Marks': 20, Percentage: '85%' })
+    // a classmate with no mark for this test is still on the sheet
+    expect(rows.find((r) => r['Student Name'] === 'Marks Upload Test 1')).toMatchObject({ Grade: 'Not entered' })
+  })
+
+  it('refuses a parent and a visitor, bad input, and a date with no marks', async () => {
+    expect((await get('parent')).status).toBe(403)
+    expect((await get(null)).status).toBe(401)
+    expect((await get('marks_admin', { date: '2026-02-31' })).status).toBe(400)
+    expect((await get('marks_admin', { section: 'Z9' })).status).toBe(400)
+    expect((await get('marks_admin', { date: '2026-03-03' })).status).toBe(404)
+  })
+})
