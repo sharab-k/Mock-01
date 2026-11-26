@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   }
 
   const { rows, marked } = await fetchClassResultRows(auth.supabase, grade, section, subject, date)
-  if (marked === 0) return NextResponse.json({ error: `No ${subject} marks are saved for this class on ${date}.` }, { status: 404 })
+  if (marked === 0) return NextResponse.json({ error: `No ${subject} exam was ever added for Grade ${grade}-${section} on ${date}. Check the date and the subject.` }, { status: 404 })
 
   const bytes = await buildWorkbook({
     title: `Result - ${grade} ${section} - ${subject} - ${date}`,

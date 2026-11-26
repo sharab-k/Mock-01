@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
-import { BookOpen, ChevronRight, ClipboardCheck, ClipboardList, Layers, Upload } from 'lucide-react-native';
+import { BookOpen, ChevronRight, ClipboardCheck, ClipboardList, Download, Layers, Upload } from 'lucide-react-native';
 
 import { ErrorState } from '@/components/error-state';
 import { ThemedText } from '@/components/themed-text';
@@ -74,6 +74,14 @@ export default function MarksDashboard() {
             <Card style={styles.linkRow}>
               <Upload size={18} color={theme.textMuted} />
               <ThemedText variant="bodyMedium" style={{ flex: 1 }}>Upload marks (spreadsheet)</ThemedText>
+              <ChevronRight size={16} color={theme.textMuted} />
+            </Card>
+          </Pressable>
+
+          <Pressable onPress={() => router.push('/marks/download' as Href)}>
+            <Card style={styles.linkRow}>
+              <Download size={18} color={theme.textMuted} />
+              <ThemedText variant="bodyMedium" style={{ flex: 1 }}>Download result (Excel)</ThemedText>
               <ChevronRight size={16} color={theme.textMuted} />
             </Card>
           </Pressable>

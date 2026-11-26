@@ -48,10 +48,12 @@ type Props = {
    *  identical class-detail view within its own shell. */
   basePath?: string
   marks: ClassMark[]
+  /** The grade's subject list, for the result download. */
+  gradeSubjects?: string[]
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export default function MarksClassDetailContent({ grade, section, basePath = '/marks', marks: classMarks }: Props) {
+export default function MarksClassDetailContent({ grade, section, basePath = '/marks', marks: classMarks, gradeSubjects }: Props) {
   const ALL_SUBJECTS_FOR_CLASS = useMemo(
     () => ['All Subjects', ...Array.from(new Set(classMarks.map(m => m.subject))).sort()],
     [classMarks]
@@ -145,7 +147,7 @@ export default function MarksClassDetailContent({ grade, section, basePath = '/m
         </div>
       )}
 
-      <ClassResultDownload grade={grade} section={section} marks={classMarks} />
+      <ClassResultDownload grade={grade} section={section} subjects={gradeSubjects} marks={classMarks} />
 
       {/* Marks table */}
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-1 overflow-hidden">

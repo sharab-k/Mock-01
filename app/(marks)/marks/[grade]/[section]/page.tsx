@@ -1,5 +1,6 @@
 import MarksClassDetailContent from '@/components/dashboard/modules/MarksClassDetailContent'
 import { fetchClassMarks } from '@/lib/marks/class-detail'
+import { fetchSubjects } from '@/lib/actions/subjects'
 import { GRADES, sectionsForGrade, type Grade, type Section } from '@/lib/students/constants'
 
 export default async function ClassMarksPage({
@@ -9,7 +10,8 @@ export default async function ClassMarksPage({
 }) {
   const { grade, section } = await params
   const isValid = GRADES.includes(grade as Grade) && sectionsForGrade(grade as Grade).includes(section as Section)
-  const marks = isValid ? await fetchClassMarks(grade, section) : []
+  const [marks, subjects] = isValid ? await Promise.all([fetchClassMarks(grade, section), fetchSubjects()]) : [[], []]
+  const gradeSubjects = subjects.filter((s) => s.gradeLevel === grade).map((s) => s.name)
 
-  return <MarksClassDetailContent grade={grade} section={section} basePath="/marks" marks={marks} />
+  return <MarksClassDetailContent grade={grade} section={section} basePath="/marks" marks={marks} gradeSubjects={gradeSubjects} />
 }
