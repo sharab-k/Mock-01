@@ -51,6 +51,7 @@ export type Database = {
           status: Database["public"]["Enums"]["enquiry_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           grade_interest: string
@@ -86,6 +87,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_date?: string
           created_at?: string
@@ -130,6 +132,7 @@ export type Database = {
           created_at: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -166,6 +169,7 @@ export type Database = {
           teacher_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -220,6 +224,7 @@ export type Database = {
           response: string | null
           status: Database["public"]["Enums"]["complaint_status"]
         }
+        ComputedFields: never
         Insert: {
           action_date?: string | null
           action_taken?: string | null
@@ -273,6 +278,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           action_date?: string | null
           action_taken?: string | null
@@ -334,6 +340,7 @@ export type Database = {
           is_active: boolean
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -365,6 +372,7 @@ export type Database = {
           voided_at: string | null
           voided_by: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -438,6 +446,7 @@ export type Database = {
           voided_by: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -512,6 +521,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_amount?: number | null
@@ -545,6 +555,7 @@ export type Database = {
           updated_at: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -599,6 +610,7 @@ export type Database = {
           voided_at: string | null
           voided_by: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           charge_id: string
@@ -681,6 +693,7 @@ export type Database = {
           voucher_no: number
           year: number
         }
+        ComputedFields: never
         Insert: {
           amount: number
           due_date: string
@@ -735,6 +748,7 @@ export type Database = {
           test_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           exam_date?: string
@@ -796,6 +810,7 @@ export type Database = {
           new_score: number
           previous_score: number
         }
+        ComputedFields: never
         Insert: {
           edited_at?: string
           edited_by?: string | null
@@ -841,6 +856,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audience?: Database["public"]["Enums"]["notice_audience"]
           body: string
@@ -874,6 +890,7 @@ export type Database = {
           sent_at: string
           status: Database["public"]["Enums"]["notification_status"]
         }
+        ComputedFields: never
         Insert: {
           channel: Database["public"]["Enums"]["notification_channel"]
           id?: string
@@ -899,6 +916,7 @@ export type Database = {
           set_by: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           parent_id: string
           password_enc: string
@@ -934,6 +952,7 @@ export type Database = {
           parent_id: string
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           parent_id: string
@@ -974,6 +993,7 @@ export type Database = {
           student_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -1034,7 +1054,9 @@ export type Database = {
           secondary_phone: string | null
           updated_at: string
           whatsapp_number_2: string | null
+          whatsapp_opt_out: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -1046,6 +1068,7 @@ export type Database = {
           secondary_phone?: string | null
           updated_at?: string
           whatsapp_number_2?: string | null
+          whatsapp_opt_out?: boolean
         }
         Update: {
           created_at?: string
@@ -1058,6 +1081,7 @@ export type Database = {
           secondary_phone?: string | null
           updated_at?: string
           whatsapp_number_2?: string | null
+          whatsapp_opt_out?: boolean
         }
         Relationships: []
       }
@@ -1072,6 +1096,7 @@ export type Database = {
           slot_id: string
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           cancelled_at?: string | null
           created_at?: string
@@ -1134,6 +1159,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           briefing?: string | null
           created_at?: string
@@ -1172,6 +1198,7 @@ export type Database = {
           starts_at: string
           with_whom: string | null
         }
+        ComputedFields: never
         Insert: {
           ends_at: string
           id?: string
@@ -1203,6 +1230,7 @@ export type Database = {
           next_number: number
           section: string
         }
+        ComputedFields: never
         Insert: {
           academic_year: number
           grade_level: string
@@ -1230,6 +1258,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1271,6 +1300,7 @@ export type Database = {
           student_id: string
           subject_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enrolled_by?: string | null
@@ -1314,6 +1344,7 @@ export type Database = {
           student_id: string
           subject_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           excluded_by?: string | null
@@ -1382,6 +1413,7 @@ export type Database = {
           tuition_fee: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academic_year: number
           address?: string | null
@@ -1396,7 +1428,7 @@ export type Database = {
           id?: string
           is_late_enrollment?: boolean
           last_qualification?: string | null
-          list_sort?: string | null
+          list_sort?: never
           monthly_discount?: number
           photo_path?: string | null
           photo_updated_at?: string | null
@@ -1406,7 +1438,7 @@ export type Database = {
           registration_fee?: number | null
           registration_number: string
           roll_number: string
-          roll_sort?: string | null
+          roll_sort?: never
           section: string
           status?: Database["public"]["Enums"]["student_status"]
           stream?: string | null
@@ -1427,7 +1459,7 @@ export type Database = {
           id?: string
           is_late_enrollment?: boolean
           last_qualification?: string | null
-          list_sort?: string | null
+          list_sort?: never
           monthly_discount?: number
           photo_path?: string | null
           photo_updated_at?: string | null
@@ -1437,7 +1469,7 @@ export type Database = {
           registration_fee?: number | null
           registration_number?: string
           roll_number?: string
-          roll_sort?: string | null
+          roll_sort?: never
           section?: string
           status?: Database["public"]["Enums"]["student_status"]
           stream?: string | null
@@ -1464,6 +1496,7 @@ export type Database = {
           name: string
           type: Database["public"]["Enums"]["subject_type"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1503,6 +1536,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           classes?: string[]
           created_at?: string
@@ -1537,6 +1571,7 @@ export type Database = {
           test_date: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1585,6 +1620,7 @@ export type Database = {
           subject: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_seconds: number
@@ -1614,6 +1650,7 @@ export type Database = {
           updated_at: string
           watched_seconds: number
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           created_at?: string
@@ -1651,6 +1688,89 @@ export type Database = {
           },
         ]
       }
+      whatsapp_outbox: {
+        Row: {
+          attempts: number
+          created_at: string
+          created_by: string | null
+          dedupe_key: string
+          id: string
+          kind: Database["public"]["Enums"]["whatsapp_outbox_kind"]
+          last_error: string | null
+          next_attempt_at: string
+          params: NonNullable<Json>
+          parent_id: string | null
+          phone_raw: string | null
+          provider_msg_id: string | null
+          report_month: string | null
+          report_scope: string | null
+          sent_at: string | null
+          status: Database["public"]["Enums"]["whatsapp_outbox_status"]
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          dedupe_key: string
+          id?: string
+          kind: Database["public"]["Enums"]["whatsapp_outbox_kind"]
+          last_error?: string | null
+          next_attempt_at?: string
+          params?: NonNullable<Json>
+          parent_id?: string | null
+          phone_raw?: string | null
+          provider_msg_id?: string | null
+          report_month?: string | null
+          report_scope?: string | null
+          sent_at?: string | null
+          status?: Database["public"]["Enums"]["whatsapp_outbox_status"]
+          student_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          dedupe_key?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["whatsapp_outbox_kind"]
+          last_error?: string | null
+          next_attempt_at?: string
+          params?: NonNullable<Json>
+          parent_id?: string | null
+          phone_raw?: string | null
+          provider_msg_id?: string | null
+          report_month?: string | null
+          report_scope?: string | null
+          sent_at?: string | null
+          status?: Database["public"]["Enums"]["whatsapp_outbox_status"]
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_outbox_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_outbox_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_outbox_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       fee_charge_balances: {
@@ -1669,6 +1789,7 @@ export type Database = {
           student_id: string | null
           year: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "fee_charges_head_id_fkey"
@@ -1701,6 +1822,7 @@ export type Database = {
           voucher_no: number | null
           year: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "fee_vouchers_student_id_fkey"
@@ -1746,7 +1868,7 @@ export type Database = {
         }[]
       }
       attendance_grade_rates: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           attended: number
           grade_level: string
@@ -1754,7 +1876,7 @@ export type Database = {
         }[]
       }
       attendance_student_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           present: number
           student_id: string
@@ -1778,7 +1900,7 @@ export type Database = {
         }[]
       }
       current_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["user_role"]
       }
       enrol_student: {
@@ -1890,7 +2012,7 @@ export type Database = {
         }[]
       }
       marks_class_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avg_pct: number
           entries: number
@@ -1914,7 +2036,7 @@ export type Database = {
         }[]
       }
       marks_student_averages: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avg_pct: number
           entry_count: number
@@ -1922,7 +2044,7 @@ export type Database = {
         }[]
       }
       marks_subject_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avg_pct: number
           entries: number
@@ -1932,7 +2054,7 @@ export type Database = {
       natural_sort_key: { Args: { t: string }; Returns: string }
       ptm_taken_slots: { Args: { p_meeting: string }; Returns: string[] }
       tests_mark_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           entries: number
           test_id: string
@@ -1971,6 +2093,13 @@ export type Database = {
         | "thursday"
         | "friday"
         | "saturday"
+      whatsapp_outbox_kind: "absence" | "report"
+      whatsapp_outbox_status:
+        | "queued"
+        | "sending"
+        | "sent"
+        | "failed"
+        | "skipped"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2134,6 +2263,14 @@ export const Constants = {
         "thursday",
         "friday",
         "saturday",
+      ],
+      whatsapp_outbox_kind: ["absence", "report"],
+      whatsapp_outbox_status: [
+        "queued",
+        "sending",
+        "sent",
+        "failed",
+        "skipped",
       ],
     },
   },
