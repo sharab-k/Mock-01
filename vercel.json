@@ -1,4 +1,3 @@
 {
-  "regions": ["syd1"],
-  "crons": [{ "path": "/api/cron/whatsapp", "schedule": "* * * * *" }]
+  "regions": ["syd1"]
 }

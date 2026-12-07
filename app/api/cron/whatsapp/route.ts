@@ -7,7 +7,7 @@ import { renderReportPdf } from '@/lib/reports/pdf-lite'
 
 export const maxDuration = 60
 
-// Drains the WhatsApp outbox. Called by Vercel Cron (vercel.json), which sends
+// Drains the WhatsApp outbox. Called every minute by an external scheduler (e.g. cron-job.org), which sends
 // `Authorization: Bearer $CRON_SECRET`. Each run takes a small batch and paces
 // the sends, so 600 weekly reports go out over ~25 minutes, not in one burst.
 export async function GET(request: Request) {
