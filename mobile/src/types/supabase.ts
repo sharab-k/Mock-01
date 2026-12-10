@@ -1769,6 +1769,21 @@ export type Database = {
           total: number
         }[]
       }
+      delete_marks_upload: {
+        Args: { p_exam_date: string; p_exam_type: Database["public"]["Enums"]["exam_type"]; p_subject: string }
+        Returns: number
+      }
+      marks_upload_groups: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          exam_date: string
+          exam_type: Database["public"]["Enums"]["exam_type"]
+          last_recorded: string
+          marks_count: number
+          students_count: number
+          subject: string
+        }[]
+      }
       bulk_upsert_marks: {
         Args: { p_rows: Json }
         Returns: {
