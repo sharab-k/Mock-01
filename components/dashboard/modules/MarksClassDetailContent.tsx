@@ -61,17 +61,25 @@ export default function MarksClassDetailContent({ grade, section, basePath = '/m
 
   const [subjectFilter,  setSubjectFilter]  = useState('All Subjects')
   const [examFilter,     setExamFilter]     = useState('All Exams')
+  const [monthFilter,    setMonthFilter]    = useState('All Months')
   const [showBulkHint,   setShowBulkHint]   = useState(false)
 
   const isValid = GRADES.includes(grade as Grade) && sectionsForGrade(grade as Grade).includes(section as Section)
+
+  // Months (YYYY-MM) that have Monthly marks, newest first — for the month picker.
+  const monthOptions = useMemo(
+    () => Array.from(new Set(classMarks.filter(m => m.exam === 'Monthly').map(m => m.examDate.slice(0, 7)))).sort().reverse(),
+    [classMarks]
+  )
 
   const filtered = useMemo(() =>
     classMarks.filter(m => {
       const s = subjectFilter === 'All Subjects' || m.subject === subjectFilter
       const e = examFilter    === 'All Exams'    || m.exam    === examFilter
-      return s && e
+      const mo = examFilter !== 'Monthly' || monthFilter === 'All Months' || m.examDate.slice(0, 7) === monthFilter
+      return s && e && mo
     }),
-    [classMarks, subjectFilter, examFilter]
+    [classMarks, subjectFilter, examFilter, monthFilter]
   )
 
   if (!isValid) {
@@ -163,13 +171,24 @@ export default function MarksClassDetailContent({ grade, section, basePath = '/m
             </select>
             <select
               value={examFilter}
-              onChange={e => setExamFilter(e.target.value)}
+              onChange={e => { setExamFilter(e.target.value); setMonthFilter('All Months') }}
               className="text-[12px] border border-neutral-200 rounded-lg px-2.5 py-1.5 text-neutral-700 bg-white focus:outline-none focus:ring-1 focus:ring-ink-300 cursor-pointer"
             >
               {ALL_EXAM_TYPES.map(e => <option key={e}>{e}</option>)}
             </select>
+            {examFilter === 'Monthly' && (
+              <select
+                aria-label="Month"
+                value={monthFilter}
+                onChange={e => setMonthFilter(e.target.value)}
+                className="text-[12px] border border-neutral-200 rounded-lg px-2.5 py-1.5 text-neutral-700 bg-white focus:outline-none focus:ring-1 focus:ring-ink-300 cursor-pointer"
+              >
+                <option value="All Months">All Months</option>
+                {monthOptions.map(m => <option key={m} value={m}>{new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</option>)}
+              </select>
+            )}
             {(subjectFilter !== 'All Subjects' || examFilter !== 'All Exams') && (
-              <button onClick={() => { setSubjectFilter('All Subjects'); setExamFilter('All Exams') }} className="text-[11.5px] text-ink-600 font-medium">Clear ×</button>
+              <button onClick={() => { setSubjectFilter('All Subjects'); setExamFilter('All Exams'); setMonthFilter('All Months') }} className="text-[11.5px] text-ink-600 font-medium">Clear ×</button>
             )}
             <Link href={`${basePath}/enter`} className="text-[12px] text-ink-600 hover:text-ink-800 no-underline font-medium ml-1">Enter →</Link>
           </div>
@@ -189,7 +208,7 @@ export default function MarksClassDetailContent({ grade, section, basePath = '/m
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center py-14 text-center px-8">
             <p className="text-[14px] font-semibold text-neutral-600 mb-1">No entries match this filter</p>
-            <button onClick={() => { setSubjectFilter('All Subjects'); setExamFilter('All Exams') }} className="mt-3 text-[12.5px] font-medium text-ink-600 hover:text-ink-800">Clear filters →</button>
+            <button onClick={() => { setSubjectFilter('All Subjects'); setExamFilter('All Exams'); setMonthFilter('All Months') }} className="mt-3 text-[12.5px] font-medium text-ink-600 hover:text-ink-800">Clear filters →</button>
           </div>
         ) : (
           <div className="overflow-x-auto">
