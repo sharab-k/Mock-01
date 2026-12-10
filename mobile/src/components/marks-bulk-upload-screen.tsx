@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
+import { MarksUploadsModal } from '@/components/marks-uploads-modal';
 import { MarksBulkUploadModal } from '@/components/marks-bulk-upload-modal';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
@@ -14,6 +15,7 @@ import { Spacing } from '@/constants/theme';
 // Upload Marks page: explains the file layout and opens the Bulk upload popup.
 export function MarksBulkUploadScreen() {
   const [open, setOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   return (
     <ThemedView style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
@@ -25,6 +27,7 @@ export function MarksBulkUploadScreen() {
             Upload a results spreadsheet and the marks are filed against each student, subject and exam date.
           </ThemedText>
           <Button label="Bulk upload" onPress={() => setOpen(true)} />
+          <Button label="Past uploads" variant="secondary" onPress={() => setHistoryOpen(true)} />
           <Card style={{ gap: Spacing.two }}>
             <ThemedText variant="small">
               <ThemedText variant="small" style={{ fontWeight: '600' }}>Result sheets </ThemedText>
@@ -40,6 +43,7 @@ export function MarksBulkUploadScreen() {
           </Card>
         </ScrollView>
       </SafeAreaView>
+      <MarksUploadsModal visible={historyOpen} onClose={() => setHistoryOpen(false)} />
       <MarksBulkUploadModal visible={open} onClose={() => setOpen(false)} />
     </ThemedView>
   );
