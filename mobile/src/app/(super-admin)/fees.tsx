@@ -1,160 +1,141 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { ChevronLeft, ChevronRight, CircleCheck, CircleX, DollarSign } from 'lucide-react-native';
+import { router, type Href } from 'expo-router';
+import { Banknote, CheckCircle2, Wallet } from 'lucide-react-native';
 
+import { ErrorState } from '@/components/error-state';
+import { RecordPaymentModal, type PayTarget } from '@/components/finance/record-payment-modal';
+import { Banner, FeeStatusPill, Loading, MonthNav, screenStyles as s } from '@/components/finance/ui';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ChipSelect } from '@/components/ui/chip-select';
 import { StatCard } from '@/components/ui/stat-card';
-import { StatusPill } from '@/components/ui/status-pill';
 import { TextField } from '@/components/ui/text-field';
-import { Semantic, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { fetchFeeRoster, setFeeStatusAction, type FeeRosterRow } from '@/lib/fees/fetch';
+import { Spacing } from '@/constants/theme';
+import { fetchFeeLedger, generateCharges } from '@/lib/finance/api';
+import { FEE_STATUS_OPTIONS, MONTH_NAMES, formatRs, STATUS_LABEL, type FeeChargeStatus } from '@/lib/finance/constants';
 import { GRADES } from '@/lib/students/constants';
+import { useAsyncData } from '@/lib/use-async-data';
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const NO_CHARGE = 'No charge';
 
 export default function FeesScreen() {
-  const theme = useTheme();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
-  const [students, setStudents] = useState<FeeRosterRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [gradeFilter, setGradeFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Paid' | 'Unpaid'>('All');
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [grade, setGrade] = useState('All');
+  const [status, setStatus] = useState('All');
+  const [pay, setPay] = useState<PayTarget | null>(null);
+  const [dueDate, setDueDate] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
-  useEffect(() => {
-    let mounted = true;
-    fetchFeeRoster(year, month).then((result) => {
-      if (!mounted) return;
-      if (!result.ok) { setError(result.error); return; }
-      setStudents(result.students);
-    });
-    return () => { mounted = false; };
+  const state = useAsyncData(async () => {
+    const r = await fetchFeeLedger(year, month);
+    if (!r.ok) throw new Error(r.error);
+    return r;
   }, [year, month]);
 
-  function goToMonth(delta: number) {
-    const d = new Date(year, month - 1 + delta, 1);
-    setStudents(null);
-    setYear(d.getFullYear());
-    setMonth(d.getMonth() + 1);
-  }
-
+  const rows = useMemo(() => (state.status === 'ready' ? state.data.rows : []), [state]);
   const filtered = useMemo(() => {
-    if (!students) return [];
     const q = query.trim().toLowerCase();
-    return students.filter((s) => {
-      const matchesQuery = !q || s.full_name.toLowerCase().includes(q) || s.roll_number.toLowerCase().includes(q) || (s.gr_number ?? '').toLowerCase().includes(q);
-      const matchesGrade = gradeFilter === 'All' || s.grade === gradeFilter;
-      const matchesStatus = statusFilter === 'All' || (statusFilter === 'Paid' ? s.status === 'paid' : s.status === 'unpaid');
-      return matchesQuery && matchesGrade && matchesStatus;
-    });
-  }, [students, query, gradeFilter, statusFilter]);
+    return rows.filter(({ student: st, charge }) =>
+      (!q || st.full_name.toLowerCase().includes(q) || st.roll_number.toLowerCase().includes(q) || (st.gr_number ?? '').toLowerCase().includes(q))
+      && (grade === 'All' || st.grade === grade)
+      && (status === 'All' || (status === NO_CHARGE ? !charge : charge?.status === (Object.keys(STATUS_LABEL) as FeeChargeStatus[]).find((k) => STATUS_LABEL[k] === status))));
+  }, [rows, query, grade, status]);
 
-  const paidCount = students?.filter((s) => s.status === 'paid').length ?? 0;
-  const total = students?.length ?? 0;
-  const collectionPct = total > 0 ? Math.round((paidCount / total) * 100) : 0;
+  const withCharge = rows.filter((r) => r.charge);
+  const paidCount = withCharge.filter((r) => r.charge?.status === 'paid').length;
+  const noCharge = rows.length - withCharge.length;
+  const due = dueDate || `${year}-${String(month).padStart(2, '0')}-10`;
 
-  async function toggleStatus(s: FeeRosterRow) {
-    const nextStatus = s.status === 'paid' ? 'unpaid' : 'paid';
-    setPendingId(s.id);
-    setStudents((prev) => prev?.map((p) => p.id === s.id ? { ...p, status: nextStatus } : p) ?? null);
-    const outcome = await setFeeStatusAction({ studentId: s.id, studentName: s.full_name, year, month, status: nextStatus });
-    setPendingId(null);
-    if (!outcome.ok) {
-      setStudents((prev) => prev?.map((p) => p.id === s.id ? { ...p, status: s.status } : p) ?? null);
-    }
+  async function generate() {
+    setGenerating(true); setMessage(null);
+    const r = await generateCharges({ year, month, dueDate: due });
+    setGenerating(false);
+    if (!r.ok) { setMessage({ tone: 'error', text: r.error }); return; }
+    setMessage({ tone: 'ok', text: r.created > 0 ? `Created ${r.created} tuition charge${r.created === 1 ? '' : 's'} for ${MONTH_NAMES[month - 1]}.` : 'Every student with a fee set already has this month’s charge.' });
+    state.reload();
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.header}>
-          <ScreenHeader title="Fees" subtitle="Monthly fee status — Super Admin only" onBack={() => router.back()} />
-        </View>
+    <ThemedView style={s.container}>
+      <SafeAreaView style={s.container}>
+        <View style={s.header}><ScreenHeader title="Fees" subtitle="Monthly tuition, payments and what is still owed" onBack={() => router.back()} /></View>
+        <MonthNav year={year} month={month} onChange={(y, m) => { setYear(y); setMonth(m); }} />
 
-        <View style={styles.monthNav}>
-          <Pressable onPress={() => goToMonth(-1)} hitSlop={10}><ChevronLeft size={20} color={theme.textSecondary} /></Pressable>
-          <ThemedText variant="mono" style={{ fontSize: 15 }}>{MONTH_NAMES[month - 1]} {year}</ThemedText>
-          <Pressable onPress={() => goToMonth(1)} hitSlop={10}><ChevronRight size={20} color={theme.textSecondary} /></Pressable>
-        </View>
-
-        {error && <View style={styles.centered}><ThemedText color="textSecondary">{error}</ThemedText></View>}
-        {!error && !students && <View style={styles.centered}><ActivityIndicator color={theme.accent} /></View>}
-
-        {students && (
+        {state.status === 'loading' && <Loading />}
+        {state.status === 'error' && <ErrorState message={state.error} onRetry={state.reload} />}
+        {state.status === 'ready' && (
           <FlatList
             data={filtered}
-            keyExtractor={(s) => s.id}
-            contentContainerStyle={styles.list}
+            keyExtractor={(r) => r.student.id}
+            contentContainerStyle={s.content}
             keyboardShouldPersistTaps="handled"
             initialNumToRender={12}
             maxToRenderPerBatch={12}
             windowSize={7}
-            removeClippedSubviews
             ListHeaderComponent={
               <View style={{ gap: Spacing.three }}>
-            <View style={styles.statsRow}>
-              <StatCard icon={CircleCheck} label="Fees Paid" value={String(paidCount)} />
-              <StatCard icon={CircleX} label="Fees Unpaid" value={String(total - paidCount)} />
-              <StatCard icon={DollarSign} label="Collection" value={`${collectionPct}%`} />
-            </View>
-
-            <TextField placeholder="Search by name, roll, or G.R. no…" value={query} onChangeText={setQuery} autoCapitalize="none" />
-            <ChipSelect label="Grade" options={['All', ...GRADES] as const} value={gradeFilter} onChange={setGradeFilter} />
-            <ChipSelect label="Status" options={['All', 'Paid', 'Unpaid'] as const} value={statusFilter} onChange={setStatusFilter} />
+                <View style={s.wrap}>
+                  <StatCard icon={Banknote} label="Collected" value={formatRs(state.data.collected)} delta={{ value: `${state.data.receiptCount} receipt${state.data.receiptCount === 1 ? '' : 's'}`, direction: 'flat' }} />
+                  <StatCard icon={Wallet} label="Total outstanding" value={formatRs(state.data.outstanding)} />
+                  <StatCard icon={CheckCircle2} label="Paid this month" value={`${paidCount} / ${withCharge.length}`} />
+                </View>
+                <View style={s.wrap}>
+                  <Button label="Payments" variant="secondary" size="sm" onPress={() => router.push('/fee-payments' as Href)} />
+                  <Button label="Fee heads" variant="secondary" size="sm" onPress={() => router.push('/fee-heads' as Href)} />
+                  <Button label="Vouchers" variant="secondary" size="sm" onPress={() => router.push('/vouchers' as Href)} />
+                  <Button label="Income & expense" variant="secondary" size="sm" onPress={() => router.push('/finance' as Href)} />
+                  <Button label="ID cards" variant="secondary" size="sm" onPress={() => router.push('/cards' as Href)} />
+                </View>
+                {noCharge > 0 && (
+                  <Card style={{ gap: Spacing.two }}>
+                    <ThemedText variant="bodyMedium">{noCharge} student{noCharge === 1 ? ' has' : 's have'} no {MONTH_NAMES[month - 1]} charge yet</ThemedText>
+                    <ThemedText variant="small" color="textSecondary">Creates the tuition charge from each student’s monthly fee, less their discount. Students with no fee set are skipped.</ThemedText>
+                    <TextField label="Due date (YYYY-MM-DD)" value={dueDate || due} onChangeText={setDueDate} autoCapitalize="none" />
+                    <Button label="Generate charges" loading={generating} onPress={generate} />
+                  </Card>
+                )}
+                {message && <Banner {...message} />}
+                <TextField placeholder="Search by name, roll, or G.R. no…" value={query} onChangeText={setQuery} autoCapitalize="none" />
+                <ChipSelect label="Grade" options={['All', ...GRADES] as readonly string[]} value={grade} onChange={setGrade} />
+                <ChipSelect label="Status" options={['All', ...FEE_STATUS_OPTIONS.map((k) => STATUS_LABEL[k]), NO_CHARGE] as readonly string[]} value={status} onChange={setStatus} />
               </View>
             }
             ListEmptyComponent={<ThemedText color="textSecondary" style={{ textAlign: 'center', marginTop: Spacing.four }}>No students match this filter.</ThemedText>}
-            renderItem={({ item: s }) => (
+            renderItem={({ item: { student: st, charge } }) => (
               <Card style={{ gap: Spacing.two }}>
-                <View style={styles.row}>
-                  <Avatar name={s.full_name} size={32} />
+                <Pressable onPress={() => router.push(`/fee-ledger/${st.id}` as Href)} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
+                  <Avatar name={st.full_name} size={32} />
                   <View style={{ flex: 1 }}>
-                    <ThemedText variant="small">{s.full_name}</ThemedText>
-                    <ThemedText variant="mono" color="textMuted" style={{ fontSize: 11 }}>
-                      {s.roll_number}{s.gr_number ? ` · GR ${s.gr_number}` : ''} · {s.grade}{s.section}
-                    </ThemedText>
+                    <ThemedText variant="small">{st.full_name}</ThemedText>
+                    <ThemedText variant="mono" color="textMuted" style={{ fontSize: 11 }}>{st.roll_number}{st.gr_number ? ` · GR ${st.gr_number}` : ''} · {st.grade}{st.section}</ThemedText>
                   </View>
-                  <StatusPill tone={s.status === 'paid' ? 'success' : 'danger'} label={s.status === 'paid' ? 'Paid' : 'Unpaid'} />
-                </View>
-                <Pressable
-                  onPress={() => toggleStatus(s)}
-                  disabled={pendingId === s.id}
-                  style={[
-                    styles.toggleBtn,
-                    { backgroundColor: s.status === 'paid' ? Semantic.dangerBg : Semantic.successBg, opacity: pendingId === s.id ? 0.6 : 1 },
-                  ]}>
-                  <ThemedText variant="small" style={{ color: s.status === 'paid' ? Semantic.danger : Semantic.success, fontWeight: '600' as const }}>
-                    {pendingId === s.id ? 'Saving…' : s.status === 'paid' ? 'Mark Unpaid' : 'Mark Paid'}
-                  </ThemedText>
+                  {charge ? <FeeStatusPill status={charge.status} /> : <ThemedText variant="small" color="textMuted">No charge</ThemedText>}
                 </Pressable>
+                {charge && (
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <ThemedText variant="mono" color="textSecondary" style={{ fontSize: 12 }}>Due {formatRs(charge.due)} · Paid {formatRs(charge.paid)}</ThemedText>
+                    <ThemedText variant="mono" style={{ fontSize: 12, fontWeight: '700' as const }}>Owes {formatRs(charge.outstanding)}</ThemedText>
+                  </View>
+                )}
+                {charge && charge.outstanding > 0 && (
+                  <Button label="Record payment" variant="secondary" size="sm" onPress={() => setPay({ studentId: st.id, studentName: st.full_name, chargeId: charge.charge_id, label: `${charge.head_name} · ${MONTH_NAMES[month - 1]} ${year}`, outstanding: charge.outstanding })} />
+                )}
               </Card>
             )}
           />
         )}
       </SafeAreaView>
+      <RecordPaymentModal target={pay} onClose={() => setPay(null)} onDone={(text) => { setPay(null); setMessage({ tone: 'ok', text }); state.reload(); }} />
     </ThemedView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { padding: Spacing.four, paddingBottom: Spacing.two },
-  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.four, paddingBottom: Spacing.three },
-  list: { padding: Spacing.four, paddingTop: 0, gap: Spacing.three, paddingBottom: Spacing.six },
-  statsRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  toggleBtn: { alignItems: 'center', paddingVertical: 8, borderRadius: 10 },
-});

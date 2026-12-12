@@ -36,6 +36,8 @@ export function StudentIdCard({ studentId, studentName, role }: { studentId: str
     setPhoto(hasPhoto);
     setGroup(info);
   }, [studentId]);
+  // Deliberate: loads the photo/group status when the card is shown.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void refresh(); }, [refresh]);
 
   const canUpload = role === 'super_admin' || photo === false;

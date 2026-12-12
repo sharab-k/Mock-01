@@ -89,6 +89,8 @@ export function SubjectAttendanceScreen({ grade }: { grade: SubjectGrade }) {
     }
   }, [grade, section, classDate, subject, faculty]);
 
+  // Deliberate: reloads the roster whenever the class/date/subject changes.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
 
   function pickFaculty(next: Faculty | null) {
