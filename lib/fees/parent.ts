@@ -1,4 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
+import type { Database } from '@/types/supabase'
 import { isFeeStatus, toNumber, type FeeChargeStatus } from './constants'
 import type { ChargeBalance, Receipt } from './ledger'
 
@@ -18,8 +20,8 @@ export type ChildFees = {
 
 // A parent session reads only their own children's fee rows: the parent_student_links
 // scope here, and again RLS on fee_charges / fee_receipts (live rows only, never voided).
-export async function fetchMyChildrenFees(): Promise<ChildFees[]> {
-  const supabase = await createClient()
+export async function fetchMyChildrenFees(supabaseOverride?: SupabaseClient<Database>): Promise<ChildFees[]> {
+  const supabase = supabaseOverride ?? await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return []
 

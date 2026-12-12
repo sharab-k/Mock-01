@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
-import { Bell, CalendarCheck, ChevronRight, TrendingUp } from 'lucide-react-native';
+import { Bell, CalendarCheck, ChevronRight, TrendingUp, Wallet } from 'lucide-react-native';
 
 import { ErrorState } from '@/components/error-state';
 import { ThemedText } from '@/components/themed-text';
@@ -98,6 +98,14 @@ export default function ParentDashboard() {
               <ThemedText variant="bodyMedium" style={{ flex: 1 }}>
                 {unread > 0 ? `${unread} new notification${unread === 1 ? '' : 's'} from the school` : 'Notifications'}
               </ThemedText>
+              <ChevronRight size={16} color={theme.textMuted} />
+            </Card>
+          </Pressable>
+
+          <Pressable onPress={() => router.push('/parent/fees' as Href)}>
+            <Card style={styles.notifyRow}>
+              <Wallet size={18} color={theme.textMuted} />
+              <ThemedText variant="bodyMedium" style={{ flex: 1 }}>Fees</ThemedText>
               <ChevronRight size={16} color={theme.textMuted} />
             </Card>
           </Pressable>
