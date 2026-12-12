@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { ChevronRight, GraduationCap, Inbox, Megaphone, Users } from 'lucide-react-native';
 
 import { ErrorState } from '@/components/error-state';
+import { PortalMenuLinks } from '@/components/portal/menu-links';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,8 @@ export default function AdmissionsDashboard() {
               <ChevronRight size={16} color={theme.textMuted} />
             </Card>
           </Pressable>
+
+          <PortalMenuLinks role="admissions" />
 
           <View style={{ gap: Spacing.two }}>
             <ThemedText variant="subtitle">Recent enquiries</ThemedText>

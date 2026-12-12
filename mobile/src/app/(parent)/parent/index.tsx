@@ -5,6 +5,7 @@ import { router, type Href } from 'expo-router';
 import { Bell, CalendarCheck, ChevronRight, TrendingUp, Wallet } from 'lucide-react-native';
 
 import { ErrorState } from '@/components/error-state';
+import { PortalMenuLinks } from '@/components/portal/menu-links';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Avatar } from '@/components/ui/avatar';
@@ -109,6 +110,8 @@ export default function ParentDashboard() {
               <ChevronRight size={16} color={theme.textMuted} />
             </Card>
           </Pressable>
+
+          <PortalMenuLinks role="parent" />
 
           {children.length === 0 && (
             <Card>
