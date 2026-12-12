@@ -4,6 +4,7 @@ import { router, type Href } from 'expo-router';
 import { AlertTriangle, BellRing, BookOpen, CalendarClock, ChevronRight, ShieldAlert, Users2, Wallet, UsersRound, GraduationCap, Search, Upload, Download } from 'lucide-react-native';
 
 import { ErrorState } from '@/components/error-state';
+import { PortalMenuLinks } from '@/components/portal/menu-links';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Avatar } from '@/components/ui/avatar';
@@ -125,6 +126,8 @@ export default function SuperAdminDashboard() {
               delta={data.attendanceDelta !== null ? { value: `${data.attendanceDelta >= 0 ? '+' : ''}${data.attendanceDelta}%`, direction: data.attendanceDelta >= 0 ? 'up' : 'down' } : undefined}
             />
           </View>
+
+          <PortalMenuLinks role="super" />
 
           <Pressable onPress={() => router.push('/students')}>
             <Card style={styles.linkRow}>
