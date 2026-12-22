@@ -2,10 +2,13 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ArrowLeft, Search, X, CalendarCheck, BookOpen, Clock3, Loader2, Trash2, AlertTriangle, UserPlus, KeyRound, Pencil, Power } from 'lucide-react'
 import { fetchStudentAcademicSummaryAction, type StudentAcademicSummary } from '@/lib/actions/student-summary'
 import { setStudentStatusAction, deleteStudentAction } from '@/lib/actions/students'
 import { setParentPasswordAction } from '@/lib/actions/parents'
+import { setFeeCategoryAction, setFeeStatusAction } from '@/lib/actions/fees'
+import { FEE_CATEGORIES, FEE_CATEGORY_LABEL, FEE_STATE_LABEL, feeState, toFeeCategory, type FeeCategory, type FeeState } from '@/lib/fees/category'
 import SetPasswordModal from '@/components/dashboard/SetPasswordModal'
 import StudentSubjectsSection from '@/components/dashboard/StudentSubjectsSection'
 import ReportDownloadButton from '@/components/dashboard/ReportDownloadButton'
@@ -34,8 +37,9 @@ export type DirectoryStudent = {
   registration_fee: number | null
   tuition_fee: number | null
   stream: string | null
-  /** Current calendar month's fee status — see lib/fees/roster.ts. */
-  fee_status: 'paid' | 'unpaid'
+  /** Current calendar month's fee status — see lib/fees/category.ts. */
+  fee_status: FeeState
+  fee_category: FeeCategory
 }
 
 const STATUS_PILL: Record<string, string> = {
@@ -43,9 +47,11 @@ const STATUS_PILL: Record<string, string> = {
   Inactive: 'bg-neutral-100 text-neutral-500',
 }
 
-const FEE_STATUS_PILL: Record<string, string> = {
+const FEE_STATUS_PILL: Record<FeeState, string> = {
   paid: 'bg-success-bg text-success',
   unpaid: 'bg-danger-bg text-danger',
+  lump_sum: 'bg-success-bg text-success',
+  scholarship: 'bg-neutral-100 text-neutral-600',
 }
 
 const INITIALS = (name: string) => name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -66,6 +72,9 @@ export default function SuperAdminStudentDirectoryContent({ students: initialStu
   const [statusTarget, setStatusTarget] = useState<DirectoryStudent | null>(null)
   const [statusBusy, setStatusBusy] = useState(false)
   const [statusError, setStatusError] = useState('')
+  const router = useRouter()
+  const [feeBusy, setFeeBusy] = useState(false)
+  const [feeError, setFeeError] = useState('')
 
   const filtered = useMemo(() => {
     return students.filter((s) => {
@@ -73,12 +82,38 @@ export default function SuperAdminStudentDirectoryContent({ students: initialStu
       const matchesQuery = !q || s.full_name.toLowerCase().includes(q) || s.roll_number.toLowerCase().includes(q)
       const matchesGrade = gradeFilter === 'All Grades' || s.grade === gradeFilter
       const matchesStatus = statusFilter === 'All Statuses' || s.status === statusFilter
-      const matchesFee = feeFilter === 'All Fees' || (feeFilter === 'Paid' ? s.fee_status === 'paid' : s.fee_status === 'unpaid')
+      const matchesFee = feeFilter === 'All Fees' || FEE_STATE_LABEL[s.fee_status] === feeFilter
       return matchesQuery && matchesGrade && matchesStatus && matchesFee
     })
   }, [students, query, gradeFilter, statusFilter, feeFilter])
 
+  const patchStudent = (id: string, patch: Partial<DirectoryStudent>) => {
+    setStudents((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+    setSelected((cur) => (cur && cur.id === id ? { ...cur, ...patch } : cur))
+  }
+
+  const changeFeeCategory = async (s: DirectoryStudent, category: FeeCategory) => {
+    setFeeBusy(true); setFeeError('')
+    const outcome = await setFeeCategoryAction({ studentId: s.id, studentName: s.full_name, category })
+    setFeeBusy(false)
+    if (!outcome.ok) { setFeeError(outcome.error); return }
+    patchStudent(s.id, { fee_category: category, fee_status: feeState(category, 'unpaid') })
+    router.refresh()
+  }
+
+  const markThisMonth = async (s: DirectoryStudent, status: 'paid' | 'unpaid') => {
+    if (status === 'unpaid' && !window.confirm(`Mark ${s.full_name} unpaid for this month? Any receipts for this month will be voided.`)) return
+    setFeeBusy(true); setFeeError('')
+    const now = new Date()
+    const outcome = await setFeeStatusAction({ studentId: s.id, studentName: s.full_name, year: now.getFullYear(), month: now.getMonth() + 1, status })
+    setFeeBusy(false)
+    if (!outcome.ok) { setFeeError(outcome.error); return }
+    patchStudent(s.id, { fee_status: status })
+    router.refresh()
+  }
+
   const openStudent = async (s: DirectoryStudent) => {
+    setFeeError('')
     setSelected(s)
     setSummary(null)
     setSummaryLoading(true)
@@ -153,8 +188,7 @@ export default function SuperAdminStudentDirectoryContent({ students: initialStu
         </select>
         <select value={feeFilter} onChange={(e) => setFeeFilter(e.target.value)} className="text-[12.5px] border border-neutral-200 rounded-xl px-3 py-2.5 text-neutral-700 bg-white focus:outline-none focus:ring-1 focus:ring-ink-300 cursor-pointer">
           <option>All Fees</option>
-          <option>Paid</option>
-          <option>Unpaid</option>
+          {Object.values(FEE_STATE_LABEL).map((l) => <option key={l}>{l}</option>)}
         </select>
         {(query || gradeFilter !== 'All Grades' || statusFilter !== 'All Statuses' || feeFilter !== 'All Fees') && (
           <button onClick={() => { setQuery(''); setGradeFilter('All Grades'); setStatusFilter('All Statuses'); setFeeFilter('All Fees') }} className="text-[11.5px] text-ink-600 font-medium">Clear ×</button>
@@ -195,7 +229,7 @@ export default function SuperAdminStudentDirectoryContent({ students: initialStu
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_PILL[s.status]}`}>{s.status}</span>
                   </td>
                   <td className="px-3 py-3.5">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${FEE_STATUS_PILL[s.fee_status]}`}>{s.fee_status === 'paid' ? 'Paid' : 'Unpaid'}</span>
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${FEE_STATUS_PILL[s.fee_status]}`}>{FEE_STATE_LABEL[s.fee_status]}</span>
                   </td>
                   <td className="px-3 py-3.5 text-neutral-400 font-mono text-[12px] hidden md:table-cell">{s.enrollment_date}</td>
                 </tr>
@@ -253,14 +287,36 @@ export default function SuperAdminStudentDirectoryContent({ students: initialStu
                 </div>
               </div>
 
+              {/* Status & fees — the things the office changes most often */}
+              <div className="space-y-3 rounded-xl border border-neutral-200 p-4">
+                <p className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">Status &amp; fees</p>
+                <div className="flex items-center justify-between gap-3 text-[13px]">
+                  <span className="flex items-center gap-2"><span className="text-neutral-400">Student</span><span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_PILL[selected.status]}`}>{selected.status}</span></span>
+                  <button onClick={() => { setStatusError(''); setStatusTarget(selected) }} className="text-[12px] font-semibold px-3 py-1.5 rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 inline-flex items-center gap-1.5">
+                    <Power size={12} /> {selected.status === 'Active' ? 'Mark student inactive' : 'Make student active again'}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-[13px]">
+                  <span className="flex items-center gap-2"><span className="text-neutral-400">This month</span><span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${FEE_STATUS_PILL[selected.fee_status]}`}>{FEE_STATE_LABEL[selected.fee_status]}</span></span>
+                  {selected.fee_category === 'regular' && selected.status === 'Active' && (
+                    <button onClick={() => markThisMonth(selected, selected.fee_status === 'paid' ? 'unpaid' : 'paid')} disabled={feeBusy} className="text-[12px] font-semibold px-3 py-1.5 rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 disabled:opacity-60">
+                      {feeBusy ? 'Saving…' : selected.fee_status === 'paid' ? 'Mark unpaid' : 'Mark paid'}
+                    </button>
+                  )}
+                </div>
+                <label className="flex items-center justify-between gap-3 text-[13px]">
+                  <span className="text-neutral-400">Fee type</span>
+                  <select value={selected.fee_category} disabled={feeBusy} onChange={(e) => changeFeeCategory(selected, toFeeCategory(e.target.value))} className="text-[12.5px] border border-neutral-200 rounded-lg px-2.5 py-1.5 text-neutral-700 bg-white cursor-pointer disabled:opacity-60">
+                    {FEE_CATEGORIES.map((c) => <option key={c} value={c}>{FEE_CATEGORY_LABEL[c]}</option>)}
+                  </select>
+                </label>
+                {feeError && <p className="text-[12.5px] text-danger bg-danger-bg rounded-lg px-3 py-2" role="alert">{feeError}</p>}
+              </div>
+
               <div className="space-y-3 pt-2 border-t border-neutral-100">
                 <div className="flex items-center justify-between text-[13px]">
                   <span className="text-neutral-400">Programme</span>
                   <span className="font-medium text-neutral-800">{selected.program}</span>
-                </div>
-                <div className="flex items-center justify-between text-[13px]">
-                  <span className="text-neutral-400">Status</span>
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_PILL[selected.status]}`}>{selected.status}</span>
                 </div>
                 <div className="flex items-center justify-between text-[13px]">
                   <span className="text-neutral-400">Enrolled</span>
@@ -380,12 +436,6 @@ export default function SuperAdminStudentDirectoryContent({ students: initialStu
               )}
 
               <div className="pt-4 border-t border-neutral-100 space-y-2.5">
-                <button
-                  onClick={() => { setStatusError(''); setStatusTarget(selected) }}
-                  className={`w-full flex items-center justify-center gap-2 text-[12.5px] font-semibold py-2.5 rounded-xl border transition-colors ${selected.status === 'Active' ? 'text-neutral-700 bg-neutral-50 border-neutral-200 hover:bg-neutral-100' : 'text-success bg-success-bg border-success/20 hover:bg-success/10'}`}
-                >
-                  <Power size={13} /> {selected.status === 'Active' ? 'Mark student inactive' : 'Make student active again'}
-                </button>
                 <button
                   onClick={() => { setDeleteError(''); setDeleteTarget(selected) }}
                   className="w-full flex items-center justify-center gap-2 text-[12.5px] font-semibold text-danger bg-danger-bg border border-danger/20 py-2.5 rounded-xl hover:bg-danger/10 transition-colors"

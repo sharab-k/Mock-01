@@ -162,10 +162,11 @@ export async function renderReportPdf(data: ReportData): Promise<Uint8Array> {
   const monthName = data.reportMonth.label.split(' ')[0]
   const monthMarkCount = data.marksByMonth.filter((b) => b.isReportMonth).reduce((n, b) => n + b.rows.length, 0)
   const thisMonthFee = data.fees.lines.find((l) => l.isReportMonth)
+  const feeNote = data.fees.category === 'lump_sum' ? 'Fee paid as a lump sum' : data.fees.category === 'scholarship' ? 'Scholarship / Freeship' : null
   stat(0, `Attendance · ${monthName}`, pct(data.monthAttendancePct), `${data.monthPresentDays} of ${data.monthTotalDays} day${data.monthTotalDays === 1 ? '' : 's'}`)
   if (isMonth) {
     stat(1, `Average · ${monthName}`, pct(data.monthAverage), `${monthMarkCount} mark${monthMarkCount === 1 ? '' : 's'} this month`)
-    stat(2, `Fee · ${monthName}`, thisMonthFee ? (thisMonthFee.status === 'paid' ? 'PAID' : 'UNPAID') : '—', data.fees.monthlyFee ? `Monthly fee Rs ${data.fees.monthlyFee.toLocaleString('en-US')}` : 'Fee for this month')
+    stat(2, `Fee · ${monthName}`, feeNote ? (data.fees.category === 'lump_sum' ? 'PAID' : 'FREESHIP') : thisMonthFee ? (thisMonthFee.status === 'paid' ? 'PAID' : 'UNPAID') : '—', feeNote ?? (data.fees.monthlyFee ? `Monthly fee Rs ${data.fees.monthlyFee.toLocaleString('en-US')}` : 'Fee for this month'))
   } else {
     stat(1, 'Attendance · to date', pct(data.attendancePct), `${data.presentDays} of ${data.totalDays} day${data.totalDays === 1 ? '' : 's'}`)
     stat(2, `Average · ${monthName}`, pct(data.monthAverage), 'Exams held this month')
@@ -242,7 +243,7 @@ export async function renderReportPdf(data: ReportData): Promise<Uint8Array> {
   // ---- Fee record ----------------------------------------------------------------------
   y -= 4
   const f = data.fees
-  sectionTitle('Fee Record', f.lines.length ? `Every month since enrolment  ·  ${f.paidCount} of ${f.lines.length} paid${f.monthlyFee ? `  ·  Monthly fee Rs ${f.monthlyFee.toLocaleString('en-US')}` : ''}` : undefined)
+  sectionTitle('Fee Record', f.category === 'lump_sum' ? 'Fee paid as a lump sum' : f.category === 'scholarship' ? 'Scholarship / Freeship' : f.lines.length ? `Every month since enrolment  ·  ${f.paidCount} of ${f.lines.length} paid${f.monthlyFee ? `  ·  Monthly fee Rs ${f.monthlyFee.toLocaleString('en-US')}` : ''}` : undefined)
   if (f.lines.length === 0) {
     text('No fee months to show.', M, 10, regular, C.muted)
     y -= 24

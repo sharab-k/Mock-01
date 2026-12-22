@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Search, Wallet, CheckCircle2, Banknote, Receipt, Sparkles } from 'lucide-react'
 import StatCard from '@/components/dashboard/StatCard'
 import { GRADES } from '@/lib/students/constants'
-import { generateMonthlyChargesAction } from '@/lib/actions/fees'
+import { generateMonthlyChargesAction, setFeeStatusAction } from '@/lib/actions/fees'
+import { FEE_STATE_LABEL } from '@/lib/fees/category'
 import { FEE_STATUSES, MONTH_NAMES, STATUS_LABEL, formatRs, type FeeChargeStatus } from '@/lib/fees/constants'
 import type { MonthRow } from '@/lib/fees/ledger'
 import { BTN_GHOST, BTN_PRIMARY, INPUT, StatusPill, TH, RecordPaymentDialog, type PayTarget } from '@/components/dashboard/fees/FeeParts'
@@ -26,10 +27,11 @@ export default function SuperAdminFeesContent({ year, month, rows, collected, re
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [gradeFilter, setGradeFilter] = useState('All Grades')
-  const [statusFilter, setStatusFilter] = useState<'All' | 'No charge' | FeeChargeStatus>('All')
+  const [statusFilter, setStatusFilter] = useState<'All' | 'No charge' | 'lump_sum' | 'scholarship' | FeeChargeStatus>('All')
   const [pay, setPay] = useState<PayTarget | null>(null)
   const [generating, setGenerating] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [marking, setMarking] = useState<string | null>(null)
   const [dueDate, setDueDate] = useState(`${year}-${String(month).padStart(2, '0')}-10`)
 
   const goToMonth = (delta: number) => {
@@ -39,17 +41,21 @@ export default function SuperAdminFeesContent({ year, month, rows, collected, re
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return rows.filter(({ student: s, charge }) => {
+    return rows.filter(({ student: s, charge, state }) => {
       const matchesQuery = !q || s.full_name.toLowerCase().includes(q) || s.roll_number.toLowerCase().includes(q) || (s.gr_number ?? '').toLowerCase().includes(q)
       const matchesGrade = gradeFilter === 'All Grades' || s.grade === gradeFilter
-      const matchesStatus = statusFilter === 'All' || (statusFilter === 'No charge' ? !charge : charge?.status === statusFilter)
+      const matchesStatus = statusFilter === 'All'
+        || (statusFilter === 'No charge' ? !charge && (state === 'paid' || state === 'unpaid')
+          : statusFilter === 'lump_sum' || statusFilter === 'scholarship' || statusFilter === 'paid' ? state === statusFilter
+          : statusFilter === 'unpaid' ? state === 'unpaid' && (!charge || charge.status === 'unpaid')
+          : charge?.status === statusFilter)
       return matchesQuery && matchesGrade && matchesStatus
     })
   }, [rows, query, gradeFilter, statusFilter])
 
-  const withCharge = rows.filter((r) => r.charge)
-  const paidCount = withCharge.filter((r) => r.charge?.status === 'paid').length
-  const noCharge = rows.length - withCharge.length
+  const billable = rows.filter((r) => r.state === 'paid' || r.state === 'unpaid')
+  const paidCount = billable.filter((r) => r.state === 'paid').length
+  const noCharge = billable.filter((r) => !r.charge).length
 
   async function generate() {
     setGenerating(true); setNotice(null)
@@ -60,10 +66,19 @@ export default function SuperAdminFeesContent({ year, month, rows, collected, re
     router.refresh()
   }
 
+  async function mark(studentId: string, studentName: string, status: 'paid' | 'unpaid') {
+    if (status === 'unpaid' && !window.confirm(`Mark ${studentName} unpaid for ${MONTH_NAMES[month - 1]} ${year}? Any receipts for this month will be voided.`)) return
+    setMarking(studentId); setNotice(null)
+    const outcome = await setFeeStatusAction({ studentId, studentName, year, month, status })
+    setMarking(null)
+    if (!outcome.ok) { setNotice(outcome.error); return }
+    router.refresh()
+  }
+
   const STATS = [
     { label: 'Collected', value: formatRs(collected), icon: <Banknote size={22} />, iconBg: 'bg-success-bg', iconColor: 'text-success', sub: `${MONTH_NAMES[month - 1]} · ${receiptCount} receipt${receiptCount === 1 ? '' : 's'}` },
     { label: 'Total outstanding', value: formatRs(outstanding), icon: <Wallet size={22} />, iconBg: outstanding > 0 ? 'bg-warning-bg' : 'bg-neutral-100', iconColor: outstanding > 0 ? 'text-warning' : 'text-neutral-400', sub: 'All months, all students' },
-    { label: 'Paid this month', value: `${paidCount} / ${withCharge.length}`, icon: <CheckCircle2 size={22} />, iconBg: 'bg-ink-100', iconColor: 'text-ink-600', sub: noCharge > 0 ? `${noCharge} without a charge` : 'Every student charged' },
+    { label: 'Paid this month', value: `${paidCount} / ${billable.length}`, icon: <CheckCircle2 size={22} />, iconBg: 'bg-ink-100', iconColor: 'text-ink-600', sub: noCharge > 0 ? `${noCharge} without a charge` : 'Every student charged' },
   ]
 
   return (
@@ -117,6 +132,8 @@ export default function SuperAdminFeesContent({ year, month, rows, collected, re
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="text-[12.5px] border border-neutral-200 rounded-xl px-3 py-2.5 text-neutral-700 bg-white cursor-pointer" aria-label="Status">
           <option value="All">All statuses</option>
           {FEE_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          <option value="lump_sum">Lump sum paid</option>
+          <option value="scholarship">Scholarship / Freeship</option>
           <option value="No charge">No charge</option>
         </select>
       </div>
@@ -132,7 +149,7 @@ export default function SuperAdminFeesContent({ year, month, rows, collected, re
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
-              {filtered.map(({ student: s, charge }) => (
+              {filtered.map(({ student: s, charge, state }) => (
                 <tr key={s.id} className="hover:bg-neutral-50 transition-colors">
                   <td className="pl-5 pr-3 py-3">
                     <div className="flex items-center gap-3">
@@ -147,11 +164,20 @@ export default function SuperAdminFeesContent({ year, month, rows, collected, re
                   <td className="px-3 py-3 font-mono text-[12px] text-right text-neutral-700">{charge ? formatRs(charge.due) : '—'}</td>
                   <td className="px-3 py-3 font-mono text-[12px] text-right text-neutral-700">{charge ? formatRs(charge.paid) : '—'}</td>
                   <td className="px-3 py-3 font-mono text-[12px] text-right font-semibold text-neutral-900">{charge ? formatRs(charge.outstanding) : '—'}</td>
-                  <td className="px-3 py-3">{charge ? <StatusPill status={charge.status} /> : <span className="text-[11.5px] text-neutral-400">No charge</span>}</td>
+                  <td className="px-3 py-3">
+                    {charge && (state === 'paid' || state === 'unpaid')
+                      ? <StatusPill status={charge.status} />
+                      : <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${state === 'unpaid' ? 'bg-danger-bg text-danger' : state === 'scholarship' ? 'bg-neutral-100 text-neutral-600' : 'bg-success-bg text-success'}`}>{FEE_STATE_LABEL[state]}</span>}
+                  </td>
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-2">
                       {charge && charge.outstanding > 0 && (
                         <button onClick={() => setPay({ studentId: s.id, studentName: s.full_name, chargeId: charge.charge_id, label: `${charge.head_name} · ${MONTH_NAMES[month - 1]} ${year}`, outstanding: charge.outstanding })} className="text-[11.5px] font-semibold px-2.5 py-1 rounded-lg text-success bg-success-bg hover:bg-success/10 transition-colors">Record payment</button>
+                      )}
+                      {(state === 'paid' || state === 'unpaid') && (
+                        <button onClick={() => mark(s.id, s.full_name, state === 'paid' ? 'unpaid' : 'paid')} disabled={marking !== null} className="text-[11.5px] font-semibold px-2.5 py-1 rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 disabled:opacity-60 whitespace-nowrap">
+                          {marking === s.id ? 'Saving…' : state === 'paid' ? 'Mark unpaid' : 'Mark paid'}
+                        </button>
                       )}
                       <Link href={`/super-admin/fees/student/${s.id}`} className="text-[11.5px] font-medium text-ink-600 hover:text-ink-800 no-underline">Ledger</Link>
                     </div>

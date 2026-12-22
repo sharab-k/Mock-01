@@ -5,6 +5,8 @@ const setStatus = vi.fn()
 vi.mock('@/lib/actions/students', () => ({ setStudentStatusAction: (i: unknown) => setStatus(i), deleteStudentAction: vi.fn() }))
 vi.mock('@/lib/actions/student-summary', () => ({ fetchStudentAcademicSummaryAction: vi.fn().mockResolvedValue({ ok: true, attendancePct: 90, avgScore: 70 }) }))
 vi.mock('@/lib/actions/parents', () => ({ setParentPasswordAction: vi.fn() }))
+vi.mock('@/lib/actions/fees', () => ({ setFeeCategoryAction: vi.fn(), setFeeStatusAction: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 vi.mock('@/components/dashboard/SetPasswordModal', () => ({ default: () => null }))
 vi.mock('@/components/dashboard/StudentSubjectsSection', () => ({ default: () => null }))
 vi.mock('@/components/dashboard/ReportDownloadButton', () => ({ default: () => null }))
@@ -16,7 +18,7 @@ const student = (i: number, status: 'Active' | 'Inactive' = 'Active'): Directory
   id: `00000000-0000-4000-8000-00000000000${i}`, roll_number: `9G1-0${i}`, registration_number: `R-${i}`, full_name: `Student ${i}`,
   grade: '9', section: 'G1', program: 'SSC-1', status, enrollment_date: '2026-08-01', is_late_enrollment: false,
   parent_id: null, parent_name: 'Parent', parent_email: null, parent_phone: '0300 1111111', guardian_profession: null, previous_school: null,
-  last_qualification: null, address: null, gr_number: `GR-${1000 + i}`, registration_fee: null, tuition_fee: 4000, stream: null, fee_status: 'unpaid',
+  last_qualification: null, address: null, gr_number: `GR-${1000 + i}`, registration_fee: null, tuition_fee: 4000, stream: null, fee_status: 'unpaid', fee_category: 'regular',
 })
 
 const open = (name: string) => fireEvent.click(screen.getByText(name))

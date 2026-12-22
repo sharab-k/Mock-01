@@ -49,8 +49,9 @@ export async function fetchParentChildren(): Promise<ParentChild[]> {
   // slow to load. Promise.all across children fixes that without changing
   // any RLS scoping (each query still runs on the caller's own session).
   const children = await Promise.all(students.map(async (s) => {
-    const [academic, paymentRes] = await Promise.all([
+    const [academic, categoryRes, paymentRes] = await Promise.all([
       fetchChildAcademicData(supabase, s.id),
+      supabase.from('students').select('fee_category').eq('id', s.id).maybeSingle(),
       supabase
         .from('fee_payments')
         .select('status')
@@ -67,7 +68,7 @@ export async function fetchParentChildren(): Promise<ParentChild[]> {
       section: s.section,
       initials: INITIALS(s.full_name),
       ...academic,
-      feeStatus: paymentRes.data?.status ?? 'unpaid',
+      feeStatus: categoryRes.data && categoryRes.data.fee_category !== 'regular' ? 'paid' : paymentRes.data?.status ?? 'unpaid',
     };
   }));
 
