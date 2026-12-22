@@ -14,7 +14,7 @@ export default async function SuperAdminStudentCardsPage() {
     fetchAllRows((from, to) =>
       supabase
         .from('students')
-        .select('id, roll_number, full_name, grade_level, section, status, gr_number, card_group')
+        .select('id, roll_number, full_name, grade_level, section, status, gr_number, card_group, fee_category')
         .is('deleted_at', null)
         .order('list_sort', { ascending: true })
         .order('id')
@@ -33,7 +33,7 @@ export default async function SuperAdminStudentCardsPage() {
     section: s.section,
     status: s.status === 'active' ? 'Active' : 'Inactive',
     card_group: s.card_group,
-    fee_status: feeByStudent.get(s.id) === 'paid' ? 'paid' : 'unpaid',
+    fee_status: s.fee_category !== 'regular' || feeByStudent.get(s.id) === 'paid' ? 'paid' : 'unpaid',
   }))
 
   return <StudentCardsContent students={students} grades={GRADES} />

@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { toFeeCategory, type FeeCategory } from '@/lib/fees/category'
 import type { Tier } from '@/lib/marks/tier'
 import {
   buildAttendanceMonths,
@@ -41,7 +42,7 @@ export type ReportData = {
   /** Average over marks for exams held in the report month alone. */
   monthAverage: number | null
   tier: Tier | null
-  fees: { monthlyFee: number | null; lines: FeeLine[]; paidCount: number }
+  fees: { monthlyFee: number | null; lines: FeeLine[]; paidCount: number; category?: FeeCategory }
 }
 
 // Called only after the route handler has already verified the caller is
@@ -58,7 +59,7 @@ export async function fetchReportData(studentId: string, monthParam?: string | n
 
   const { data: student } = await admin
     .from('students')
-    .select('full_name, roll_number, gr_number, grade_level, section, program, enrollment_date, tuition_fee')
+    .select('full_name, roll_number, gr_number, grade_level, section, program, enrollment_date, tuition_fee, fee_category')
     .eq('id', studentId)
     .is('deleted_at', null)
     .maybeSingle()
@@ -84,7 +85,9 @@ export async function fetchReportData(studentId: string, monthParam?: string | n
   const overallAverage = computeOverallAverage(markRows)
 
   const paidKeys = new Set((feesRes.data ?? []).filter((f) => f.status === 'paid').map((f) => `${f.year}-${String(f.month).padStart(2, '0')}`))
-  const lines = buildFeeLines(student.enrollment_date, reportMonth.key, paidKeys)
+  // Lump-sum and scholarship students are not billed month by month, so no monthly lines.
+  const category = toFeeCategory(student.fee_category)
+  const lines = category === 'regular' ? buildFeeLines(student.enrollment_date, reportMonth.key, paidKeys) : []
 
   const overall = computeAttendanceSummary(allAttRows)
   const month = computeAttendanceSummary(monthAtt)
@@ -110,6 +113,6 @@ export async function fetchReportData(studentId: string, monthParam?: string | n
     overallAverage,
     monthAverage: computeOverallAverage(monthMarks),
     tier: computeTier(scope === 'month' ? computeOverallAverage(monthMarks) : overallAverage),
-    fees: { monthlyFee: student.tuition_fee, lines, paidCount: lines.filter((l) => l.status === 'paid').length },
+    fees: { monthlyFee: student.tuition_fee, lines, paidCount: lines.filter((l) => l.status === 'paid').length, category },
   }
 }

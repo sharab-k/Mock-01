@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/db/fetch-all'
 import type { Database } from '@/types/supabase'
+import { feeState, toFeeCategory, type FeeCategory, type FeeState } from './category'
 import { PAYMENT_LIST_LIMIT, isFeeStatus, toNumber, type FeeChargeStatus, type FeeMethod } from './constants'
 
 type Db = SupabaseClient<Database>
@@ -54,15 +55,16 @@ export type StudentRef = {
   section: string
   tuition_fee: number | null
   monthly_discount: number
+  fee_category: FeeCategory
 }
 
-const STUDENT_COLS = 'id, full_name, roll_number, gr_number, grade_level, section, tuition_fee, monthly_discount'
+const STUDENT_COLS = 'id, full_name, roll_number, gr_number, grade_level, section, tuition_fee, monthly_discount, fee_category'
 
-type StudentRow = { id: string; full_name: string; roll_number: string; gr_number: string | null; grade_level: string; section: string; tuition_fee: number | null; monthly_discount: number }
+type StudentRow = { id: string; full_name: string; roll_number: string; gr_number: string | null; grade_level: string; section: string; tuition_fee: number | null; monthly_discount: number; fee_category: string }
 const toStudentRef = (s: StudentRow): StudentRef => ({
   id: s.id, full_name: s.full_name, roll_number: s.roll_number, gr_number: s.gr_number,
   grade: s.grade_level, section: s.section,
-  tuition_fee: s.tuition_fee === null ? null : toNumber(s.tuition_fee), monthly_discount: toNumber(s.monthly_discount),
+  tuition_fee: s.tuition_fee === null ? null : toNumber(s.tuition_fee), monthly_discount: toNumber(s.monthly_discount), fee_category: toFeeCategory(s.fee_category),
 })
 
 export async function fetchFeeHeads(supabaseOverride?: Db): Promise<FeeHead[]> {
@@ -101,6 +103,8 @@ export async function fetchStudentLedger(studentId: string, supabaseOverride?: D
 export type MonthRow = {
   student: StudentRef
   charge: ChargeBalance | null
+  /** The month's status, counting lump-sum and scholarship students. */
+  state: FeeState
 }
 
 /** One row per active student for a month: their Tuition charge if one exists. */
@@ -110,7 +114,7 @@ export async function fetchMonthLedger(year: number, month: number, supabaseOver
   const tuition = heads.find((h) => h.is_monthly)
   const names = new Map(heads.map((h) => [h.id, h.name]))
 
-  const [students, balances] = await Promise.all([
+  const [students, balances, flags] = await Promise.all([
     fetchAllRows((from, to) =>
       supabase.from('students').select(STUDENT_COLS)
         .is('deleted_at', null).eq('status', 'active')
@@ -119,9 +123,16 @@ export async function fetchMonthLedger(year: number, month: number, supabaseOver
       ? fetchAllRows((from, to) =>
           supabase.from('fee_charge_balances').select('*').eq('year', year).eq('month', month).eq('head_id', tuition.id).order('charge_id').range(from, to))
       : Promise.resolve([] as BalanceRow[]),
+    fetchAllRows((from, to) =>
+      supabase.from('fee_payments').select('student_id, status').eq('year', year).eq('month', month).order('student_id').range(from, to)),
   ])
+  const flagByStudent = new Map(flags.map((f) => [f.student_id, f.status]))
   const byStudent = new Map(balances.map((b) => [b.student_id!, toBalance(b, names)]))
-  const rows: MonthRow[] = students.map((s) => ({ student: toStudentRef(s), charge: byStudent.get(s.id) ?? null }))
+  const rows: MonthRow[] = students.map((s) => {
+    const charge = byStudent.get(s.id) ?? null
+    const monthStatus = charge ? (charge.status === 'paid' ? 'paid' : 'unpaid') : flagByStudent.get(s.id)
+    return { student: toStudentRef(s), charge, state: feeState(s.fee_category, monthStatus) }
+  })
   return { rows, heads }
 }
 

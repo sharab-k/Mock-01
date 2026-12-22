@@ -2,6 +2,7 @@ import SuperAdminStudentDirectoryContent, { type DirectoryStudent } from '@/comp
 import { createClient } from '@/lib/supabase/server'
 import { fetchAllParentEditContacts } from '@/lib/admissions/parent-lookup'
 import { fetchAllRows } from '@/lib/db/fetch-all'
+import { feeState, toFeeCategory } from '@/lib/fees/category'
 import { GRADES } from '@/lib/students/constants'
 
 export default async function SuperAdminStudentsPage() {
@@ -16,7 +17,7 @@ export default async function SuperAdminStudentsPage() {
     fetchAllRows((from, to) =>
       supabase
         .from('students')
-        .select('id, roll_number, registration_number, full_name, grade_level, section, program, status, enrollment_date, is_late_enrollment, guardian_profession, previous_school, last_qualification, address, gr_number, registration_fee, tuition_fee, stream')
+        .select('id, roll_number, registration_number, full_name, grade_level, section, program, status, enrollment_date, is_late_enrollment, guardian_profession, previous_school, last_qualification, address, gr_number, registration_fee, tuition_fee, stream, fee_category')
         .is('deleted_at', null)
         .order('list_sort', { ascending: true })
         .order('id')
@@ -50,7 +51,8 @@ export default async function SuperAdminStudentsPage() {
     registration_fee: s.registration_fee,
     tuition_fee: s.tuition_fee,
     stream: s.stream,
-    fee_status: feeStatusByStudent.get(s.id) ?? 'unpaid',
+    fee_status: feeState(s.fee_category, feeStatusByStudent.get(s.id)),
+    fee_category: toFeeCategory(s.fee_category),
   }))
 
   return <SuperAdminStudentDirectoryContent students={students} grades={GRADES} />

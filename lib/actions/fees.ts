@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { logAction } from '@/lib/audit/log'
+import { FEE_CATEGORIES, FEE_CATEGORY_LABEL } from '@/lib/fees/category'
 import { FEE_METHODS, MONTH_NAMES, formatRs, monthLabel, toNumber } from '@/lib/fees/constants'
 import type { Database } from '@/types/supabase'
 
@@ -191,7 +192,20 @@ export async function setFeeStatusAction(input: z.infer<typeof SetFeeStatusSchem
 
   let { data: charge } = await supabase.from('fee_charges').select('id').eq('student_id', studentId).eq('head_id', head.id).eq('year', year).eq('month', month).is('voided_at', null).maybeSingle()
 
-  if (status === 'paid') {
+  // With no charge there is nothing to bill against when the student has no monthly fee set
+  // (or is being marked unpaid): record the plain monthly flag instead of a zero charge,
+  // which the ledger would always read as "paid".
+  let flagOnly = !charge && status === 'unpaid'
+  if (!charge && status === 'paid') {
+    const { data: s } = await supabase.from('students').select('tuition_fee').eq('id', studentId).maybeSingle()
+    flagOnly = toNumber(s?.tuition_fee) <= 0
+  }
+
+  if (flagOnly) {
+    const { error } = await supabase.from('fee_payments')
+      .upsert({ student_id: studentId, year, month, status, marked_by: userId }, { onConflict: 'student_id,year,month' })
+    if (error) return { ok: false as const, error: 'Could not update fee status.' }
+  } else if (status === 'paid') {
     if (!charge) {
       const { data: s } = await supabase.from('students').select('tuition_fee, monthly_discount').eq('id', studentId).maybeSingle()
       const amount = toNumber(s?.tuition_fee)
@@ -243,4 +257,27 @@ export async function generateVouchersAction(input: z.infer<typeof GenerateVouch
   const made = toNumber(data)
   await logAction(supabase, userId, `Generated fee vouchers — ${monthLabel(parsed.data.year, parsed.data.month)} · ${made} of ${ids.length} selected`)
   return { ok: true as const, generated: made, skipped: ids.length - made }
+}
+
+// ── Fee type: monthly / lump sum / scholarship ──────────────────────────
+const SetFeeCategorySchema = z.object({
+  studentId: z.string().uuid(),
+  studentName: z.string().min(1).max(200),
+  category: z.enum(FEE_CATEGORIES),
+})
+
+export async function setFeeCategoryAction(input: z.infer<typeof SetFeeCategorySchema>, supabaseOverride?: Db) {
+  const parsed = SetFeeCategorySchema.safeParse(input)
+  if (!parsed.success) return INVALID
+  const { studentId, studentName, category } = parsed.data
+
+  const { supabase, userId, authorized } = await requireSuperAdminCaller(supabaseOverride)
+  if (!authorized || !userId) return NOT_AUTHORIZED
+
+  const { data, error } = await supabase.from('students').update({ fee_category: category })
+    .eq('id', studentId).is('deleted_at', null).select('id').maybeSingle()
+  if (error || !data) return { ok: false as const, error: 'Could not update the fee type.' }
+
+  await logAction(supabase, userId, `Set fee type — ${studentName} · ${FEE_CATEGORY_LABEL[category]}`)
+  return { ok: true as const }
 }

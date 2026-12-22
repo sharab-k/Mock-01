@@ -1,3 +1,4 @@
+import type { FeeCategory, FeeState } from '@/lib/fees/category';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { callMobileApi, getMobileApi } from '@/lib/api/client';
@@ -8,7 +9,7 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
 // Response shapes of app/api/mobile/{finance,expenses,fees,vouchers,cards,parent}/** — numbers
 // are already numbers, totals are computed by SQL on the server.
-export type StudentRef = { id: string; full_name: string; roll_number: string; gr_number: string | null; grade: string; section: string; tuition_fee: number | null; monthly_discount: number };
+export type StudentRef = { id: string; full_name: string; roll_number: string; gr_number: string | null; grade: string; section: string; tuition_fee: number | null; monthly_discount: number; fee_category: FeeCategory };
 export type ChargeBalance = { charge_id: string; student_id: string; head_id: string; head_name: string; year: number; month: number | null; due_date: string | null; note: string | null; amount: number; discount: number; due: number; paid: number; outstanding: number; status: FeeChargeStatus };
 export type Receipt = { id: string; receipt_no: number; student_id: string; charge_id: string; amount: number; paid_on: string; method: FeeMethod; reference: string | null; note: string | null; voided_at: string | null; void_reason: string | null };
 export type FeeHead = { id: string; name: string; is_monthly: boolean; default_amount: number | null; is_active: boolean };
@@ -40,7 +41,9 @@ export const expenseReport = (p: { from: string; to: string; head?: string }) =>
   getMobileApi<{ from: string; to: string; heads: ExpenseHead[]; total: number; byHead: BreakdownRow[]; byPayee: BreakdownRow[]; byDay: BreakdownRow[] }>(`/api/mobile/expenses/reports${qs(p)}`);
 
 export const fetchFeeLedger = (year: number, month: number) =>
-  getMobileApi<{ year: number; month: number; rows: { student: StudentRef; charge: ChargeBalance | null }[]; collected: number; receiptCount: number; outstanding: number }>(`/api/mobile/fees/ledger${qs({ year, month })}`);
+  getMobileApi<{ year: number; month: number; rows: { student: StudentRef; charge: ChargeBalance | null; state: FeeState }[]; collected: number; receiptCount: number; outstanding: number }>(`/api/mobile/fees/ledger${qs({ year, month })}`);
+export const setFeeStatus = (b: { studentId: string; studentName: string; year: number; month: number; status: 'paid' | 'unpaid' }) => callMobileApi('/api/mobile/fees', b);
+export const setFeeCategory = (b: { studentId: string; studentName: string; category: FeeCategory }) => callMobileApi('/api/mobile/fees/category', b);
 export const generateCharges = (b: { year: number; month: number; dueDate: string }) => callMobileApi<{ created: number }>('/api/mobile/fees/generate', b);
 export const fetchFeeHeads = () => getMobileApi<{ heads: FeeHead[] }>('/api/mobile/fees/heads');
 export const saveFeeHead = (b: { id?: string; name: string; isMonthly: boolean; defaultAmount: number | null; isActive: boolean }) => callMobileApi('/api/mobile/fees/heads', b);

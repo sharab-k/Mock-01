@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
 import { Banknote, CheckCircle2, Wallet } from 'lucide-react-native';
@@ -15,9 +15,11 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ChipSelect } from '@/components/ui/chip-select';
 import { StatCard } from '@/components/ui/stat-card';
+import { StatusPill } from '@/components/ui/status-pill';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
-import { fetchFeeLedger, generateCharges } from '@/lib/finance/api';
+import { fetchFeeLedger, generateCharges, setFeeStatus } from '@/lib/finance/api';
+import { FEE_STATE_LABEL } from '@/lib/fees/category';
 import { FEE_STATUS_OPTIONS, MONTH_NAMES, formatRs, STATUS_LABEL, type FeeChargeStatus } from '@/lib/finance/constants';
 import { GRADES } from '@/lib/students/constants';
 import { useAsyncData } from '@/lib/use-async-data';
@@ -36,6 +38,8 @@ export default function FeesScreen() {
   const [generating, setGenerating] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
+  const [marking, setMarking] = useState<string | null>(null);
+
   const state = useAsyncData(async () => {
     const r = await fetchFeeLedger(year, month);
     if (!r.ok) throw new Error(r.error);
@@ -45,16 +49,36 @@ export default function FeesScreen() {
   const rows = useMemo(() => (state.status === 'ready' ? state.data.rows : []), [state]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter(({ student: st, charge }) =>
+    return rows.filter(({ student: st, charge, state: fee }) =>
       (!q || st.full_name.toLowerCase().includes(q) || st.roll_number.toLowerCase().includes(q) || (st.gr_number ?? '').toLowerCase().includes(q))
       && (grade === 'All' || st.grade === grade)
-      && (status === 'All' || (status === NO_CHARGE ? !charge : charge?.status === (Object.keys(STATUS_LABEL) as FeeChargeStatus[]).find((k) => STATUS_LABEL[k] === status))));
+      && (status === 'All'
+        || (status === NO_CHARGE ? !charge && (fee === 'paid' || fee === 'unpaid')
+          : status === FEE_STATE_LABEL.lump_sum || status === FEE_STATE_LABEL.scholarship || status === FEE_STATE_LABEL.paid ? FEE_STATE_LABEL[fee] === status
+          : status === FEE_STATE_LABEL.unpaid ? fee === 'unpaid' && (!charge || charge.status === 'unpaid')
+          : charge?.status === (Object.keys(STATUS_LABEL) as FeeChargeStatus[]).find((k) => STATUS_LABEL[k] === status))));
   }, [rows, query, grade, status]);
 
-  const withCharge = rows.filter((r) => r.charge);
-  const paidCount = withCharge.filter((r) => r.charge?.status === 'paid').length;
-  const noCharge = rows.length - withCharge.length;
+  const billable = rows.filter((r) => r.state === 'paid' || r.state === 'unpaid');
+  const paidCount = billable.filter((r) => r.state === 'paid').length;
+  const noCharge = billable.filter((r) => !r.charge).length;
   const due = dueDate || `${year}-${String(month).padStart(2, '0')}-10`;
+
+  async function mark(studentId: string, studentName: string, next: 'paid' | 'unpaid') {
+    setMarking(studentId); setMessage(null);
+    const r = await setFeeStatus({ studentId, studentName, year, month, status: next });
+    setMarking(null);
+    if (!r.ok) { setMessage({ tone: 'error', text: r.error }); return; }
+    state.reload();
+  }
+
+  function confirmMark(studentId: string, studentName: string, next: 'paid' | 'unpaid') {
+    if (next === 'paid') { mark(studentId, studentName, next); return; }
+    Alert.alert('Mark unpaid?', `Any receipts for ${studentName} this month will be voided.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Mark unpaid', style: 'destructive', onPress: () => mark(studentId, studentName, next) },
+    ]);
+  }
 
   async function generate() {
     setGenerating(true); setMessage(null);
@@ -87,7 +111,7 @@ export default function FeesScreen() {
                 <View style={s.wrap}>
                   <StatCard icon={Banknote} label="Collected" value={formatRs(state.data.collected)} delta={{ value: `${state.data.receiptCount} receipt${state.data.receiptCount === 1 ? '' : 's'}`, direction: 'flat' }} />
                   <StatCard icon={Wallet} label="Total outstanding" value={formatRs(state.data.outstanding)} />
-                  <StatCard icon={CheckCircle2} label="Paid this month" value={`${paidCount} / ${withCharge.length}`} />
+                  <StatCard icon={CheckCircle2} label="Paid this month" value={`${paidCount} / ${billable.length}`} />
                 </View>
                 <View style={s.wrap}>
                   <Button label="Payments" variant="secondary" size="sm" onPress={() => router.push('/fee-payments' as Href)} />
@@ -107,11 +131,11 @@ export default function FeesScreen() {
                 {message && <Banner {...message} />}
                 <TextField placeholder="Search by name, roll, or G.R. no…" value={query} onChangeText={setQuery} autoCapitalize="none" />
                 <ChipSelect label="Grade" options={['All', ...GRADES] as readonly string[]} value={grade} onChange={setGrade} />
-                <ChipSelect label="Status" options={['All', ...FEE_STATUS_OPTIONS.map((k) => STATUS_LABEL[k]), NO_CHARGE] as readonly string[]} value={status} onChange={setStatus} />
+                <ChipSelect label="Status" options={Array.from(new Set(['All', ...FEE_STATUS_OPTIONS.map((k) => STATUS_LABEL[k]), FEE_STATE_LABEL.lump_sum, FEE_STATE_LABEL.scholarship, NO_CHARGE])) as readonly string[]} value={status} onChange={setStatus} />
               </View>
             }
             ListEmptyComponent={<ThemedText color="textSecondary" style={{ textAlign: 'center', marginTop: Spacing.four }}>No students match this filter.</ThemedText>}
-            renderItem={({ item: { student: st, charge } }) => (
+            renderItem={({ item: { student: st, charge, state: fee } }) => (
               <Card style={{ gap: Spacing.two }}>
                 <Pressable onPress={() => router.push(`/fee-ledger/${st.id}` as Href)} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
                   <Avatar name={st.full_name} size={32} />
@@ -119,13 +143,18 @@ export default function FeesScreen() {
                     <ThemedText variant="small">{st.full_name}</ThemedText>
                     <ThemedText variant="mono" color="textMuted" style={{ fontSize: 11 }}>{st.roll_number}{st.gr_number ? ` · GR ${st.gr_number}` : ''} · {st.grade}{st.section}</ThemedText>
                   </View>
-                  {charge ? <FeeStatusPill status={charge.status} /> : <ThemedText variant="small" color="textMuted">No charge</ThemedText>}
+                  {charge && (fee === 'paid' || fee === 'unpaid')
+                    ? <FeeStatusPill status={charge.status} />
+                    : <StatusPill tone={fee === 'unpaid' ? 'danger' : fee === 'scholarship' ? 'neutral' : 'success'} label={FEE_STATE_LABEL[fee]} />}
                 </Pressable>
                 {charge && (
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <ThemedText variant="mono" color="textSecondary" style={{ fontSize: 12 }}>Due {formatRs(charge.due)} · Paid {formatRs(charge.paid)}</ThemedText>
                     <ThemedText variant="mono" style={{ fontSize: 12, fontWeight: '700' as const }}>Owes {formatRs(charge.outstanding)}</ThemedText>
                   </View>
+                )}
+                {(fee === 'paid' || fee === 'unpaid') && (
+                  <Button label={fee === 'paid' ? 'Mark unpaid' : 'Mark paid'} variant="secondary" size="sm" loading={marking === st.id} onPress={() => confirmMark(st.id, st.full_name, fee === 'paid' ? 'unpaid' : 'paid')} />
                 )}
                 {charge && charge.outstanding > 0 && (
                   <Button label="Record payment" variant="secondary" size="sm" onPress={() => setPay({ studentId: st.id, studentName: st.full_name, chargeId: charge.charge_id, label: `${charge.head_name} · ${MONTH_NAMES[month - 1]} ${year}`, outstanding: charge.outstanding })} />

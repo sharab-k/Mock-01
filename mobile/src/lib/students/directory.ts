@@ -1,4 +1,5 @@
 import { callMobileApi, getMobileApi } from '@/lib/api/client';
+import type { FeeCategory, FeeState } from '@/lib/fees/category';
 import type { Grade, Program, Section } from '@/lib/students/constants';
 
 export type DirectoryStudent = {
@@ -24,7 +25,8 @@ export type DirectoryStudent = {
   registration_fee: number | null;
   tuition_fee: number | null;
   stream: string | null;
-  fee_status: 'paid' | 'unpaid';
+  fee_status: FeeState;
+  fee_category: FeeCategory;
 };
 
 // Mobile client for the read-only GET on app/api/mobile/students/route.ts —
@@ -72,4 +74,8 @@ export async function updateParentContactAction(input: {
 }) {
   const { id, ...body } = input;
   return callMobileApi(`/api/mobile/parents/${id}/contact`, body);
+}
+
+export async function setStudentStatus(id: string, status: 'active' | 'inactive') {
+  return callMobileApi(`/api/mobile/students/${id}/status`, { status });
 }
