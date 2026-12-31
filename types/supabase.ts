@@ -733,6 +733,68 @@ export type Database = {
           },
         ]
       }
+      mark_absences: {
+        Row: {
+          created_at: string
+          exam_date: string
+          exam_type: Database["public"]["Enums"]["exam_type"]
+          id: string
+          recorded_by: string | null
+          remarks: string | null
+          student_id: string
+          subject: string
+          term: string
+          test_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          exam_date: string
+          exam_type: Database["public"]["Enums"]["exam_type"]
+          id?: string
+          recorded_by?: string | null
+          remarks?: string | null
+          student_id: string
+          subject: string
+          term: string
+          test_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          exam_date?: string
+          exam_type?: Database["public"]["Enums"]["exam_type"]
+          id?: string
+          recorded_by?: string | null
+          remarks?: string | null
+          student_id?: string
+          subject?: string
+          term?: string
+          test_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mark_absences_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mark_absences_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mark_absences_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marks: {
         Row: {
           created_at: string
@@ -741,6 +803,7 @@ export type Database = {
           id: string
           max_score: number
           recorded_by: string | null
+          remarks: string | null
           score: number
           student_id: string
           subject: string
@@ -756,6 +819,7 @@ export type Database = {
           id?: string
           max_score?: number
           recorded_by?: string | null
+          remarks?: string | null
           score: number
           student_id: string
           subject: string
@@ -770,6 +834,7 @@ export type Database = {
           id?: string
           max_score?: number
           recorded_by?: string | null
+          remarks?: string | null
           score?: number
           student_id?: string
           subject?: string
@@ -2076,6 +2141,10 @@ export type Database = {
       }
       natural_sort_key: { Args: { t: string }; Returns: string }
       ptm_taken_slots: { Args: { p_meeting: string }; Returns: string[] }
+      rename_subject: {
+        Args: { p_id: string; p_name: string }
+        Returns: undefined
+      }
       tests_mark_counts: {
         Args: Record<PropertyKey, never>
         Returns: {

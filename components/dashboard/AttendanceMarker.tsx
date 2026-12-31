@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircle2, XCircle, Clock3, CircleMinus, ChevronDown, Send, RotateCcw } from 'lucide-react'
-import { submitClassAttendanceAction } from '@/lib/actions/attendance'
+import { fetchDayAttendanceAction, submitClassAttendanceAction } from '@/lib/actions/attendance'
 
 type Status = 'present' | 'absent' | 'late' | 'leave'
 
@@ -73,6 +73,30 @@ export default function AttendanceMarker({ classes, onSubmitted }: Props) {
   const [submitted, setSubmitted] = useState<Record<string, boolean>>({})
   const [submitting, setSubmitting] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(today)
+  const [saved, setSaved] = useState<Record<string, Status>>({})
+  const [loading, setLoading] = useState(true)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  // Show what is already recorded for this class and date, so re-submitting
+  // never overwrites earlier marks with "Present".
+  useEffect(() => {
+    const current = classes.find(c => c.id === activeClassId) ?? classes[0]
+    if (!current) return
+    let cancelled = false
+    setLoading(true)
+    setMessage(null)
+    void fetchDayAttendanceAction({ studentIds: current.students.map(s => s.id), classDate: date }).then(res => {
+      if (cancelled) return
+      if (!res.ok) { setMessage({ ok: false, text: res.error }); return }
+      setSaved(res.statuses)
+      setRecords(prev => ({ ...prev, [current.id]: { ...initRecord(current.students), ...res.statuses } }))
+      setSubmitted(prev => ({ ...prev, [current.id]: false }))
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [activeClassId, date, classes])
 
   if (classes.length === 0) {
     return (
@@ -109,13 +133,17 @@ export default function AttendanceMarker({ classes, onSubmitted }: Props) {
 
   async function handleSubmit() {
     setSubmitting(true)
+    setMessage(null)
     const outcome = await submitClassAttendanceAction({
+      classDate: date,
       classLabel: activeClass.label,
       records: activeClass.students.map(s => ({ studentId: s.id, studentName: s.name, status: classRecord[s.id] })),
     })
     setSubmitting(false)
 
-    if (!outcome.ok) return
+    if (!outcome.ok) { setMessage({ ok: false, text: outcome.error }); return }
+    setSaved({ ...classRecord })
+    setMessage({ ok: true, text: outcome.notifiedCount > 0 ? `Saved. Absence message queued for ${outcome.notifiedCount} parent${outcome.notifiedCount === 1 ? '' : 's'}.` : 'Saved. No new absence messages.' })
     setSubmitted(prev => ({ ...prev, [activeClass.id]: true }))
     onSubmitted?.({ ...counts, notified: outcome.notifiedCount })
   }
@@ -126,10 +154,10 @@ export default function AttendanceMarker({ classes, onSubmitted }: Props) {
     <div className="bg-white rounded-2xl border border-neutral-200 shadow-1 overflow-hidden">
 
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-100">
+      <div className="flex items-center justify-between gap-3 flex-wrap px-4 sm:px-6 py-4 border-b border-neutral-100">
         <div>
           <h2 className="text-[14px] font-semibold text-neutral-900">Mark Attendance</h2>
-          <p className="text-[12px] text-neutral-500 mt-0.5">Today</p>
+          <input type="date" aria-label="Date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="mt-0.5 text-[12.5px] font-mono border border-neutral-400 rounded-lg px-2 py-1 bg-white text-neutral-900" />
         </div>
 
         {/* Class selector */}
@@ -168,14 +196,14 @@ export default function AttendanceMarker({ classes, onSubmitted }: Props) {
       </div>
 
       {/* Summary bar */}
-      <div className="flex items-center gap-0 border-b border-neutral-100">
+      <div className="flex flex-wrap items-center border-b border-neutral-100">
         {(['present', 'absent', 'late', 'leave'] as Status[]).map((s, i) => {
           const cfg = STATUS_CONFIG[s]
           const Icon = cfg.icon
           return (
             <div
               key={s}
-              className={`flex-1 flex items-center gap-2.5 px-5 py-3 ${i < 3 ? 'border-r border-neutral-100' : ''}`}
+              className={`flex-1 basis-1/2 sm:basis-0 flex items-center gap-2.5 px-4 sm:px-5 py-3 ${i < 3 ? 'border-r border-neutral-100' : ''}`}
             >
               <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                 s === 'present' ? 'bg-success-bg' : s === 'absent' ? 'bg-danger-bg' : s === 'leave' ? 'bg-ink-100' : 'bg-warning-bg'
@@ -229,12 +257,12 @@ export default function AttendanceMarker({ classes, onSubmitted }: Props) {
           return (
             <div
               key={student.id}
-              className="flex items-center gap-4 px-6 py-3.5 hover:bg-neutral-50/60 transition-colors"
+              className={`flex items-center gap-3 px-4 py-1 border-l-4 ${saved[student.id] !== undefined && saved[student.id] !== current ? 'border-l-ink-700' : 'border-l-transparent'} ${current === 'absent' ? 'bg-danger-bg' : current === 'late' ? 'bg-warning-bg' : current === 'leave' ? 'bg-ink-100' : ''}`}
             >
               {/* Avatar + name */}
               <div className="flex items-center gap-3 flex-1 min-w-0">
                 <div className={[
-                  'w-9 h-9 rounded-full flex items-center justify-center font-mono text-[11px] font-bold shrink-0 transition-colors',
+                  'w-7 h-7 rounded-full flex items-center justify-center font-mono text-[11px] font-bold shrink-0 transition-colors',
                   current === 'present' ? 'bg-success-bg text-success'
                   : current === 'absent' ? 'bg-danger-bg text-danger'
                   : 'bg-warning-bg text-warning',
@@ -259,7 +287,7 @@ export default function AttendanceMarker({ classes, onSubmitted }: Props) {
                       onClick={() => setStatus(student.id, status)}
                       disabled={isSubmitted}
                       className={[
-                        'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[12px] font-semibold transition-all',
+                        'flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[12px] font-semibold transition-all',
                         isActive ? cfg.active : cfg.inactive,
                         isSubmitted ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer',
                       ].join(' ')}
@@ -275,9 +303,11 @@ export default function AttendanceMarker({ classes, onSubmitted }: Props) {
         })}
       </div>
 
+      {message && <p role="status" className={`px-6 py-2 text-[13px] font-semibold border-t border-neutral-200 ${message.ok ? 'bg-success-bg text-success' : 'bg-danger-bg text-danger'}`}>{message.text}</p>}
+
       {/* Footer — submit */}
-      <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-100 bg-neutral-50/50">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap px-4 sm:px-6 py-4 border-t border-neutral-100 bg-neutral-50/50">
+        <div className="flex items-center gap-3 flex-wrap">
           {(['present', 'absent', 'late', 'leave'] as Status[]).map(s => (
             <span key={s} className="flex items-center gap-1.5 text-[12px] text-neutral-600">
               <span className={`w-2 h-2 rounded-full ${STATUS_CONFIG[s].dot}`} />
@@ -294,7 +324,7 @@ export default function AttendanceMarker({ classes, onSubmitted }: Props) {
         ) : (
           <button
             onClick={handleSubmit}
-            disabled={submitting || activeClass.students.length === 0}
+            disabled={submitting || loading || activeClass.students.length === 0}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ink-700 text-white text-[13px] font-semibold hover:bg-ink-800 transition-colors disabled:opacity-60"
           >
             <Send size={13} />

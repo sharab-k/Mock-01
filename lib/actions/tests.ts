@@ -142,7 +142,7 @@ export async function updateTestAction(
   return { ok: true }
 }
 
-export type TestRosterStudent = { id: string; fullName: string; rollNumber: string; score: number | null }
+export type TestRosterStudent = { id: string; fullName: string; rollNumber: string; score: number | null; absent?: boolean }
 
 // The roster for a specific test's marks-entry screen — for a compulsory
 // subject that's every active student in the class; for an elected subject
@@ -172,7 +172,7 @@ export async function fetchTestRoster(
     .order('list_sort', { ascending: true })
 
   const isElected = test.subjects?.type === 'elected'
-  const [studentsRes, linkRes, marksRes] = await Promise.all([
+  const [studentsRes, linkRes, marksRes, absentRes] = await Promise.all([
     studentsQuery,
     // Elected: only enrolled students sit it. Compulsory: everyone except
     // students Super Admin has taken off this subject.
@@ -180,7 +180,9 @@ export async function fetchTestRoster(
       ? supabase.from('student_subject_enrollments').select('student_id').eq('subject_id', test.subject_id)
       : supabase.from('student_subject_exclusions').select('student_id').eq('subject_id', test.subject_id),
     supabase.from('marks').select('student_id, score').eq('test_id', testId),
+    supabase.from('mark_absences').select('student_id').eq('test_id', testId),
   ])
+  const absentIds = new Set((absentRes.data ?? []).map((r) => r.student_id))
 
   const scoreByStudent = new Map((marksRes.data ?? []).map((m) => [m.student_id, m.score]))
   const linkedIds = new Set((linkRes.data ?? []).map((r) => r.student_id))
@@ -193,6 +195,7 @@ export async function fetchTestRoster(
       fullName: s.full_name,
       rollNumber: s.roll_number,
       score: scoreByStudent.get(s.id) ?? null,
+      absent: absentIds.has(s.id),
     }))
 
   return {
@@ -210,4 +213,24 @@ export async function fetchTestRoster(
     },
     roster,
   }
+}
+
+const DeleteTestSchema = z.object({ id: z.string().uuid() })
+
+/** Deletes a class test together with its scores and absences. */
+export async function deleteTestAction(input: z.infer<typeof DeleteTestSchema>, supabaseOverride?: SupabaseClient<Database>): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = DeleteTestSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'Invalid test.' }
+  const { supabase, userId, authorized } = await requireMarksCaller(supabaseOverride)
+  if (!authorized || !userId) return { ok: false, error: 'Not authorized.' }
+
+  const { data: test } = await supabase.from('tests').select('title, grade_level, section').eq('id', parsed.data.id).single()
+  if (!test) return { ok: false, error: 'Test not found.' }
+  const { error: marksError } = await supabase.from('marks').delete().eq('test_id', parsed.data.id)
+  if (marksError) return { ok: false, error: 'Could not delete the test. Please try again.' }
+  const { error } = await supabase.from('tests').delete().eq('id', parsed.data.id)
+  if (error) return { ok: false, error: 'Could not delete the test. Please try again.' }
+
+  await logAction(supabase, userId, `Deleted test — ${test.title} · Grade ${test.grade_level}-${test.section}`)
+  return { ok: true }
 }

@@ -44,6 +44,19 @@ export async function fetchClassResultRows(
   )
   if (students.length === 0) return { rows: [], marked: 0 }
 
+  // Only students who take this subject belong on its sheet; an exam they missed reads "Absent".
+  const [{ data: subjectRows }, { data: absences }] = await Promise.all([
+    supabase.from('subjects').select('id, type, grade_level').eq('name', subject).eq('grade_level', grade).is('deleted_at', null),
+    supabase.from('mark_absences').select('student_id').eq('subject', subject).eq('exam_date', examDate).in('student_id', students.map((s) => s.id)),
+  ])
+  const chosen = subjectRows?.[0]
+  const links = chosen
+    ? await supabase.from(chosen.type === 'elected' ? 'student_subject_enrollments' : 'student_subject_exclusions').select('student_id').eq('subject_id', chosen.id)
+    : null
+  const linked = new Set((links?.data ?? []).map((l) => l.student_id))
+  const takes = (id: string) => !chosen || (chosen.type === 'elected' ? linked.has(id) : !linked.has(id))
+  const absent = new Set((absences ?? []).map((a) => a.student_id))
+
   const marks = await fetchAllRows((from, to) =>
     supabase
       .from('marks')
@@ -59,11 +72,11 @@ export async function fetchClassResultRows(
   for (const m of marks) byStudent.set(m.student_id, [...(byStudent.get(m.student_id) ?? []), m])
 
   const rows: ClassResultRow[] = []
-  students.forEach((s, i) => {
+  students.filter((s) => takes(s.id) || byStudent.has(s.id)).forEach((s, i) => {
     const base = { serial: i + 1, gr: (s.gr_number ?? '').trim(), roll: s.roll_number, name: s.full_name.trim() }
     const own = byStudent.get(s.id)
     if (!own) {
-      rows.push({ ...base, exam: '', obtained: null, total: null, percentage: '', grade: 'Not entered' })
+      rows.push({ ...base, exam: '', obtained: null, total: null, percentage: '', grade: absent.has(s.id) ? 'Absent' : 'Not entered' })
       return
     }
     for (const m of own) {

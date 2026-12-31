@@ -92,6 +92,8 @@ export default function SuperAdminFeesContent({ year, month, rows, collected, re
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
+          <button onClick={() => setStatusFilter('unpaid')} className={BTN_GHOST}>Defaulter list</button>
+          <Link href={`/super-admin/fees/payments?from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`} className={`${BTN_GHOST} no-underline`}>Today’s collection</Link>
           <Link href="/super-admin/fees/payments" className={`${BTN_GHOST} no-underline`}><Receipt size={14} /> Payments</Link>
           <Link href="/super-admin/fees/heads" className={`${BTN_GHOST} no-underline`}>Fee heads</Link>
         </div>

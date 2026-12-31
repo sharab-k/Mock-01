@@ -2,9 +2,9 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const fetchExisting = vi.fn()
-vi.mock('@/lib/actions/marks', () => ({
-  bulkSaveMarksAction: vi.fn(),
-  fetchExistingMarksAction: (...a: unknown[]) => fetchExisting(...a),
+vi.mock('@/lib/actions/mark-sheet', () => ({
+  saveMarkSheetAction: vi.fn(),
+  fetchMarkSheetAction: (...a: unknown[]) => fetchExisting(...a),
 }))
 vi.mock('@/components/dashboard/modules/MarksBulkUploadModal', () => ({ default: () => null }))
 
@@ -17,10 +17,10 @@ const subjects = [{ id: 'p', name: 'Physics', gradeLevel: '9' }, { id: 'e', name
 
 describe('Enter Marks opened from a class\'s "Edit" link', () => {
   it('opens on that class, subject, exam type and date and fills in the saved marks', async () => {
-    fetchExisting.mockResolvedValue({ ok: true, marks: [{ student_id: 's1', score: 12, max_score: 20 }] })
+    fetchExisting.mockResolvedValue({ ok: true, entries: [{ studentId: 's1', score: 12, maxScore: 20, absent: false, remarks: '' }] })
     render(<MarksEnterContent roster={roster as never} subjects={subjects as never} initial={{ grade: '9', section: 'G1', subject: 'Physics', examType: 'half_yearly', examDate: '2026-05-18' }} />)
     await waitFor(() => expect(fetchExisting).toHaveBeenCalledWith({ grade: '9', section: 'G1', subject: 'Physics', examType: 'half_yearly', examDate: '2026-05-18' }))
-    await waitFor(() => expect((screen.getByPlaceholderText('—') as HTMLInputElement).value).toBe('12'))
+    await waitFor(() => expect((screen.getByLabelText('Marks for Ayesha Amir') as HTMLInputElement).value).toBe('12'))
     expect((screen.getByDisplayValue('2026-05-18') as HTMLInputElement).type).toBe('date')
   })
 })

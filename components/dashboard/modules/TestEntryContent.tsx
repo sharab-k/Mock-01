@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Save, CheckCircle2, AlertCircle, Pencil, X } from 'lucide-react'
-import { INITIALS } from '@/lib/students/constants'
 import { bulkSaveTestMarksAction } from '@/lib/actions/marks'
-import { updateTestAction } from '@/lib/actions/tests'
+import { updateTestAction, deleteTestAction } from '@/lib/actions/tests'
+import { saveTestAbsencesAction } from '@/lib/actions/mark-sheet'
+import { useRouter } from 'next/navigation'
 import type { TestSummary, TestRosterStudent } from '@/lib/actions/tests'
 
 type Props = {
@@ -25,13 +26,36 @@ export default function TestEntryContent({ basePath = '/marks', test, initialRos
   const [scores, setScores] = useState<Record<string, string>>(() =>
     Object.fromEntries(initialRoster.filter((s) => s.score !== null).map((s) => [s.id, String(s.score)])),
   )
+  const [absent, setAbsent] = useState<Set<string>>(() => new Set(initialRoster.filter((s) => s.absent).map((s) => s.id)))
+  const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set(initialRoster.filter((s) => s.score !== null || s.absent).map((s) => s.id)))
+  const router = useRouter()
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [error, setError] = useState('')
 
   const setScore = (studentId: string, value: string) => {
     if (value !== '' && (!/^\d{1,4}$/.test(value) || Number(value) > meta.maxScore)) return
     setScores((prev) => ({ ...prev, [studentId]: value }))
+    if (value !== '') setAbsent((prev) => new Set([...prev].filter((id) => id !== studentId)))
     setStatus('idle')
+  }
+
+  const toggleAbsent = (studentId: string) => {
+    const next = new Set(absent)
+    if (next.has(studentId)) next.delete(studentId)
+    else {
+      next.add(studentId)
+      setScores((prev) => ({ ...prev, [studentId]: '' }))
+    }
+    setAbsent(next)
+    setStatus('idle')
+  }
+
+  const removeTest = async () => {
+    if (!window.confirm(`Delete "${meta.title}" and all its marks? This cannot be undone.`)) return
+    const outcome = await deleteTestAction({ id: meta.id })
+    if (!outcome.ok) { setError(outcome.error); setStatus('error'); return }
+    router.push(`${basePath}/tests`)
+    router.refresh()
   }
 
   const enteredCount = initialRoster.filter((s) => scores[s.id] !== undefined && scores[s.id] !== '').length
@@ -63,12 +87,16 @@ export default function TestEntryContent({ basePath = '/marks', test, initialRos
       .filter((s) => scores[s.id] !== undefined && scores[s.id] !== '')
       .map((s) => ({ studentId: s.id, studentName: s.fullName, score: Number(scores[s.id]) }))
 
-    const outcome = await bulkSaveTestMarksAction({ testId: meta.id, entries })
+    const cleared = [...savedIds].filter((id) => !absent.has(id) && !entries.some((e) => e.studentId === id))
+    if (cleared.length > 0 && !window.confirm(`Delete the saved marks of ${cleared.length} student(s)?`)) { setStatus('idle'); return }
+    let outcome: { ok: true } | { ok: false; error: string } = await saveTestAbsencesAction({ testId: meta.id, absent: [...absent], cleared })
+    if (outcome.ok && entries.length > 0) outcome = await bulkSaveTestMarksAction({ testId: meta.id, entries })
     if (!outcome.ok) {
       setError(outcome.error)
       setStatus('error')
       return
     }
+    setSavedIds(new Set([...absent, ...entries.map((e) => e.studentId)]))
     setStatus('saved')
     setTimeout(() => setStatus('idle'), 3000)
   }
@@ -84,6 +112,7 @@ export default function TestEntryContent({ basePath = '/marks', test, initialRos
             <h1 className="text-[20px] font-bold text-neutral-900">{meta.title}</h1>
             <p className="text-[13px] text-neutral-500 mt-0.5">{meta.subjectName} · Grade {meta.gradeLevel}-{meta.section} · {meta.testDate} · out of <span className="font-mono">{meta.maxScore}</span></p>
           </div>
+          <button onClick={removeTest} className="px-3.5 py-2 text-[13px] font-semibold text-danger bg-danger-bg border border-danger/20 rounded-xl">Delete test</button>
           <button onClick={openEdit} className="flex items-center gap-2 px-3.5 py-2 text-[13px] font-semibold text-ink-700 bg-ink-50 border border-ink-100 rounded-xl hover:bg-ink-100/50 transition-colors">
             <Pencil size={13} /> Edit test
           </button>
@@ -101,11 +130,11 @@ export default function TestEntryContent({ basePath = '/marks', test, initialRos
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-100">
           <div>
             <h2 className="text-[14px] font-semibold text-neutral-900">Roster</h2>
-            <p className="text-[11.5px] text-neutral-400 mt-0.5">{enteredCount} of {initialRoster.length} scores entered</p>
+            <p className="text-[11.5px] text-neutral-400 mt-0.5">{enteredCount} entered · {absent.size} absent · {initialRoster.length - enteredCount - absent.size} not entered</p>
           </div>
           <button
             onClick={handleSave}
-            disabled={enteredCount === 0 || status === 'saving'}
+            disabled={(enteredCount === 0 && absent.size === 0 && savedIds.size === 0) || status === 'saving'}
             className={`flex items-center gap-2 text-[13px] font-semibold px-3.5 py-2 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
               status === 'saved' ? 'bg-success-bg text-success' : 'bg-ink-700 text-white hover:bg-ink-800'
             }`}
@@ -116,21 +145,22 @@ export default function TestEntryContent({ basePath = '/marks', test, initialRos
 
         <div className="divide-y divide-neutral-100">
           {initialRoster.map((s) => (
-            <div key={s.id} className="flex items-center gap-4 px-5 py-3.5">
-              <div className="w-8 h-8 rounded-full bg-ink-100 text-ink-700 flex items-center justify-center font-mono text-[10px] font-bold shrink-0">{INITIALS(s.fullName)}</div>
+            <div key={s.id} className={`flex items-center gap-3 px-3 py-0.5 border-b border-neutral-300 ${absent.has(s.id) ? 'bg-danger-bg' : scores[s.id] ? 'bg-success-bg' : 'bg-neutral-200'}`}>
               <div className="flex-1 min-w-0">
                 <span className="block text-[13px] font-medium text-neutral-900 truncate">{s.fullName}</span>
-                <span className="block text-[11px] font-mono text-neutral-400">{s.rollNumber}</span>
               </div>
+              <span className="text-[12px] font-mono text-neutral-900">{s.rollNumber}</span>
               <div className="flex items-center gap-2 shrink-0">
                 <input
                   value={scores[s.id] ?? ''}
                   onChange={(e) => setScore(s.id, e.target.value)}
-                  placeholder="—"
+                  placeholder={absent.has(s.id) ? 'Abs' : '—'}
+                  aria-label={`Marks for ${s.fullName}`}
                   inputMode="numeric"
-                  className="w-16 text-center px-2 py-2 border border-neutral-200 rounded-xl text-[13px] font-mono focus:outline-none focus:border-ink-400 focus:ring-2 focus:ring-ink-400/10 transition-all"
+                  className="w-16 text-center px-1 py-0.5 bg-white border border-neutral-400 rounded-md text-[13px] font-mono focus:outline-none focus:border-ink-400 focus:ring-2 focus:ring-ink-400/10 transition-all"
                 />
                 <span className="text-[12px] text-neutral-400 font-mono">/ {meta.maxScore}</span>
+                <button type="button" onClick={() => toggleAbsent(s.id)} aria-pressed={absent.has(s.id)} aria-label={`Mark ${s.fullName} absent`} className={`px-2 py-0.5 rounded-md border text-[12px] font-semibold ${absent.has(s.id) ? 'bg-danger text-white border-danger' : 'bg-white border-neutral-400 text-neutral-900'}`}>Absent</button>
               </div>
             </div>
           ))}
@@ -158,7 +188,7 @@ export default function TestEntryContent({ basePath = '/marks', test, initialRos
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mb-1.5">Total marks</label>
-                  <input value={editMax} onChange={(e) => setEditMax(e.target.value.replace(/D/g, ''))} inputMode="numeric" className="w-full text-[13px] font-mono border border-neutral-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-ink-400 focus:ring-2 focus:ring-ink-400/10" />
+                  <input value={editMax} onChange={(e) => setEditMax(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className="w-full text-[13px] font-mono border border-neutral-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-ink-400 focus:ring-2 focus:ring-ink-400/10" />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mb-1.5">Date</label>

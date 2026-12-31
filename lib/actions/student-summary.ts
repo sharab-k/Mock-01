@@ -1,6 +1,7 @@
 'use server'
 
 import { z } from 'zod'
+import { fetchSubjectFilter } from '@/lib/marks/assigned-fetch'
 import { createClient } from '@/lib/supabase/server'
 import { computeAttendanceSummary, computeOverallAverage } from '@/lib/reports/aggregate'
 
@@ -31,7 +32,8 @@ export async function fetchStudentAcademicSummaryAction(
   ])
 
   const { attendancePct } = computeAttendanceSummary(attRes.data ?? [])
-  const avgScore = computeOverallAverage(marksRes.data ?? [])
+  const takes = await fetchSubjectFilter(parsed.data.studentId)
+  const avgScore = computeOverallAverage((marksRes.data ?? []).filter((m) => takes(m.subject)))
 
   return { ok: true, attendancePct: attendancePct ?? 0, avgScore: avgScore ?? 0 }
 }

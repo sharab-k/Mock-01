@@ -1,3 +1,4 @@
+import { fetchSubjectFilter } from '@/lib/marks/assigned-fetch'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/supabase'
 import { tierOf, type Tier } from '@/lib/marks/tier'
@@ -60,7 +61,9 @@ export async function fetchChildAcademicData(supabase: SupabaseClient<Database>,
     subject: r.subject,
   }))
 
-  const markRows = marksRes.data ?? []
+  // The student has been authorised by now: RLS returned their rows.
+  const takes = await fetchSubjectFilter(studentId)
+  const markRows = (marksRes.data ?? []).filter((m) => takes(m.subject))
   const avgScore = markRows.length > 0 ? Math.round(markRows.reduce((a, m) => a + (m.score / m.max_score) * 100, 0) / markRows.length) : 0
   const marks = markRows.map((m) => ({
     subject: m.subject,

@@ -26,7 +26,7 @@ export default function DashboardShell({ user, pageTitle, breadcrumb, studentPor
   const nav = studentPortalId ? buildStudentNavSections(studentPortalId) : NAV_CONFIGS[user.role] ?? []
 
   return (
-    <div className="min-h-screen bg-neutral-100 font-sans">
+    <div className="glass-ui font-sans">
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-20 bg-neutral-950/40 lg:hidden"
@@ -41,18 +41,18 @@ export default function DashboardShell({ user, pageTitle, breadcrumb, studentPor
         onClose={() => setSidebarOpen(false)}
       />
 
-      <div className="lg:pl-64 flex flex-col min-h-screen">
+      <div className="lg:pl-[17.5rem] flex flex-col min-h-screen">
         <Topbar
           user={user}
           pageTitle={pageTitle}
           breadcrumb={breadcrumb}
           onMenuClick={() => setSidebarOpen(true)}
         />
-        <main className="flex-1 p-5 sm:p-8 space-y-6">
+        <main className="app-text flex-1 p-4 sm:p-6 space-y-6">
           {children}
         </main>
-        <footer className="px-8 py-3.5 border-t border-neutral-200 bg-white">
-          <span className="text-[11px] text-neutral-400">
+        <footer className="px-6 py-4 text-right">
+          <span className="text-[12px] text-neutral-800">
             © {new Date().getFullYear()} JE Academy · Karachi, Pakistan
           </span>
         </footer>

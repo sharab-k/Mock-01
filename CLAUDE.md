@@ -175,6 +175,10 @@ role: {
 },
 ```
 
+**Portal look (approved 29 Dec 2026):** the signed-in portals and sign-in pages use the glass style in
+`app/glass.css` (translucent surfaces, pill buttons, the Outfit font), with ink navy still the only
+accent. Where it differs from the font rules below, `glass.css` wins. The public site is unchanged.
+
 **Rules Claude Code should enforce on every PR touching UI:**
 - Ink (`ink-600`/`ink-700`) is the only accent — no second brand color, ever.
 - Role color (`role.*`) is a 6px identity dot or a small chip only. Never a full card, sidebar, or

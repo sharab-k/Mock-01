@@ -24,7 +24,7 @@ export default function AttendanceMarkContent({ classes }: { classes: MarkerClas
             <MessageSquare size={14} className="text-success" />
           </div>
           <p className="text-[13px]">
-            <span className="font-semibold">{toast.notified} WhatsApp alert{toast.notified > 1 ? 's' : ''}</span> sent to parents of absent students
+            <span className="font-semibold">{toast.notified} WhatsApp alert{toast.notified > 1 ? 's' : ''}</span> queued for parents of absent students
           </p>
         </div>
       )}
