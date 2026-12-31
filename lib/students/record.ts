@@ -1,3 +1,4 @@
+import { fetchSubjectFilter } from '@/lib/marks/assigned-fetch'
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
@@ -166,7 +167,9 @@ export async function fetchStudentRecord(
   const leave = days.filter((d) => d.status === 'leave').length
   const total = days.length - leave // approved leave is excused, not a day that could have been attended
 
+  const takes = await fetchSubjectFilter(studentId)
   const marks: MarkEntry[] = markRows
+    .filter((m) => takes(m.subject))
     .map((m) => {
       const pct = Math.round((m.score / m.max_score) * 10000) / 100
       return {

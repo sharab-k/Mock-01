@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { fetchSubjectFilter } from '@/lib/marks/assigned-fetch'
 import { toFeeCategory, type FeeCategory } from '@/lib/fees/category'
 import type { Tier } from '@/lib/marks/tier'
 import {
@@ -72,8 +73,9 @@ export async function fetchReportData(studentId: string, monthParam?: string | n
     admin.from('fee_payments').select('year, month, status').eq('student_id', studentId),
   ])
 
+  const takes = await fetchSubjectFilter(studentId)
   const allAttRows = attendanceRes.data ?? []
-  const allMarkRows = (marksRes.data ?? []).map((m) => ({
+  const allMarkRows = (marksRes.data ?? []).filter((m) => takes(m.subject)).map((m) => ({
     subject: m.subject, exam_type: m.exam_type, score: m.score, max_score: m.max_score, test_title: m.tests?.title ?? null, exam_date: m.exam_date,
   }))
   const monthMarks = allMarkRows.filter((m) => m.exam_date.startsWith(reportMonth.key))

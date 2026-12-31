@@ -99,3 +99,18 @@ export async function removeSubjectAction(
   if (subject) await logAction(supabase, userId, `Removed subject — ${subject.name} · Grade ${subject.grade_level}`)
   return { ok: true }
 }
+
+const RenameSchema = z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(100) })
+
+/** Renames a subject and the marks recorded under it (rename_subject does both or neither). */
+export async function renameSubjectAction(input: z.infer<typeof RenameSchema>): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = RenameSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'Enter a subject name.' }
+  const { supabase, userId, authorized } = await requireSubjectsCaller()
+  if (!authorized || !userId) return { ok: false, error: 'Not authorized.' }
+  const { data: before } = await supabase.from('subjects').select('name, grade_level').eq('id', parsed.data.id).single()
+  const { error } = await supabase.rpc('rename_subject', { p_id: parsed.data.id, p_name: parsed.data.name })
+  if (error) return { ok: false, error: error.code === '23505' ? 'That grade already has this subject, or marks under that name.' : error.code === '42501' ? 'Not authorized.' : 'Could not rename the subject.' }
+  if (before && before.name !== parsed.data.name) await logAction(supabase, userId, `Renamed subject — ${before.name} → ${parsed.data.name} · Grade ${before.grade_level}`)
+  return { ok: true }
+}

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Printer, Search, Ticket } from 'lucide-react'
-import { generateVouchersAction } from '@/lib/actions/fees'
+import { generateVouchersAction, setFeeStatusAction } from '@/lib/actions/fees'
 import { GRADES, sectionsForGrade, type Grade } from '@/lib/students/constants'
 import { FEE_STATUSES, MONTH_NAMES, STATUS_LABEL, formatRs, type FeeChargeStatus } from '@/lib/fees/constants'
 import type { VoucherCandidate } from '@/lib/fees/vouchers'
@@ -45,6 +45,23 @@ export default function SuperAdminVouchersContent({ year, month, candidates }: P
   }
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const toggleView = () => setPicked((p) => { const n = new Set(p); for (const c of filtered) { if (allInViewPicked) n.delete(c.student_id); else n.add(c.student_id) } return n })
+
+  const [scan, setScan] = useState('')
+  const [scanMessage, setScanMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  // A barcode scanner types the number and presses Enter.
+  async function payScanned(e: React.FormEvent) {
+    e.preventDefault()
+    const no = Number(scan.replace(/\D/g, ''))
+    const found = candidates.find((c) => c.voucher?.voucher_no === no)
+    setScan('')
+    if (!found?.voucher) { setScanMessage({ ok: false, text: `No voucher #${no} in this month.` }); return }
+    if (found.voucher.outstanding === 0) { setScanMessage({ ok: false, text: `#${no} · ${found.full_name} is already paid.` }); return }
+    if (!window.confirm(`Mark ${found.full_name} paid — ${formatRs(found.voucher.outstanding)}, voucher #${no}?`)) return
+    const outcome = await setFeeStatusAction({ studentId: found.student_id, studentName: found.full_name, year, month, status: 'paid' })
+    setScanMessage(outcome.ok ? { ok: true, text: `Paid: ${found.full_name}, voucher #${no}.` } : { ok: false, text: outcome.error })
+    if (outcome.ok) router.refresh()
+  }
 
   async function generate(): Promise<boolean> {
     const outcome = await generateVouchersAction({ year, month, dueDate, studentIds: selectedIds })
@@ -95,6 +112,13 @@ export default function SuperAdminVouchersContent({ year, month, candidates }: P
         <span className="text-[15px] font-bold text-neutral-900 font-mono min-w-[160px] text-center">{MONTH_NAMES[month - 1]} {year}</span>
         <button onClick={() => goToMonth(1)} className="p-2 rounded-xl text-neutral-500 hover:text-ink-700 hover:bg-ink-50" aria-label="Next month"><ChevronRight size={18} /></button>
       </div>
+
+      <form onSubmit={payScanned} className="bg-white rounded-2xl border border-neutral-200 shadow-1 p-4 flex items-center gap-3 flex-wrap">
+        <label htmlFor="scan" className="text-[13px] font-semibold text-neutral-900">Fee received — scan or type voucher no.</label>
+        <input id="scan" value={scan} onChange={(e) => setScan(e.target.value)} inputMode="numeric" className={`${INPUT} font-mono w-40`} />
+        <button type="submit" disabled={!scan.trim()} className="px-3.5 py-2 rounded-xl bg-ink-700 text-white text-[13px] font-semibold disabled:opacity-40">Mark paid</button>
+        {scanMessage && <span role="status" className={`text-[13px] font-semibold ${scanMessage.ok ? 'text-success' : 'text-danger'}`}>{scanMessage.text}</span>}
+      </form>
 
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-1 p-4 flex items-center gap-3 flex-wrap">
         <div className="relative flex-1 min-w-[200px]">

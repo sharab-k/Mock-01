@@ -73,3 +73,11 @@ body {
   font-size: 15px;
   line-height: 1.6;
 }
+
+/* Portal screens use near-black text so nothing reads faded (client request).
+   Only text utilities change; borders and backgrounds keep the warm neutrals. */
+.app-text .text-neutral-300 { color: var(--color-neutral-700); }
+.app-text .text-neutral-400,
+.app-text .text-neutral-500,
+.app-text .text-neutral-600,
+.app-text .text-neutral-700 { color: var(--color-neutral-900); }

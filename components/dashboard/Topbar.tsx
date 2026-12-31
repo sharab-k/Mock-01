@@ -25,7 +25,7 @@ export default function Topbar({ user, pageTitle = 'Dashboard', breadcrumb, onMe
   const [profileOpen, setProfileOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-10 bg-white border-b border-neutral-200 h-16 flex items-center px-5 sm:px-8 gap-4 shrink-0">
+    <header className={`app-text glass-bar sticky top-3 mx-3 lg:ml-1 mt-3 rounded-3xl h-16 flex items-center px-4 sm:px-6 gap-4 shrink-0 ${profileOpen ? 'z-40' : 'z-10'}`}>
       {/* Mobile hamburger */}
       <button
         onClick={onMenuClick}
@@ -99,9 +99,9 @@ export default function Topbar({ user, pageTitle = 'Dashboard', breadcrumb, onMe
         <div className="relative">
           <button
             onClick={() => setMenuOpen(!menuOpen)}
-            className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-xl hover:bg-neutral-100 transition-colors"
+            className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-xl hover:bg-white/60 transition-colors"
           >
-            <div className="w-7 h-7 rounded-full bg-ink-100 flex items-center justify-center text-[10px] font-bold text-ink-700 shrink-0">
+            <div className="w-9 h-9 rounded-full bg-ink-700 flex items-center justify-center text-[11px] font-semibold text-white shrink-0">
               {user.initials}
             </div>
             <span className="hidden sm:block text-[13px] font-medium text-neutral-800 leading-none">

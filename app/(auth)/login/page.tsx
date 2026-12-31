@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: Props) {
   const successMessage = success ? (SUCCESS_MESSAGES[success] ?? null) : null
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
+    <div className="glass-ui app-text flex flex-col">
 
       {/* Top bar — mirrors the public site's TopBar */}
       <div className="bg-ink-900 text-ink-300">
@@ -41,7 +41,7 @@ export default async function LoginPage({ searchParams }: Props) {
           </a>
           <Link
             href="/"
-            className="text-ink-400 hover:text-white transition-colors no-underline text-[12px]"
+            className="text-ink-200 hover:text-white transition-colors no-underline text-[12px]"
           >
             ← Back to site
           </Link>
@@ -56,11 +56,10 @@ export default async function LoginPage({ searchParams }: Props) {
           <div className="flex flex-col items-center mb-10">
             <div className="bg-white border border-neutral-200 rounded-2xl p-3 shadow-1 mb-5">
               <Image
-                src="/logos/je-academy-logo.png"
+                src="/logos/je-academy-logo-colour.png"
                 width={56}
                 height={56}
                 alt="JE Academy"
-                style={{ mixBlendMode: 'multiply' }}
                 priority
               />
             </div>
@@ -73,7 +72,7 @@ export default async function LoginPage({ searchParams }: Props) {
           </div>
 
           {/* Form card */}
-          <div className="bg-white border border-neutral-200 rounded-2xl shadow-2 p-8">
+          <div className="bg-white border border-neutral-200 rounded-3xl p-8">
             <form action={login} className="space-y-5">
 
               {/* Success banner */}

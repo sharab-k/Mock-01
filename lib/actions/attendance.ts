@@ -172,3 +172,20 @@ export async function submitClassAttendanceAction(
 
   return { ok: true as const, notifiedCount }
 }
+
+const DaySchema = z.object({
+  studentIds: z.array(z.string().uuid()).max(500),
+  classDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+})
+
+/** The whole-day statuses already recorded for these students on one date. */
+export async function fetchDayAttendanceAction(input: z.infer<typeof DaySchema>): Promise<{ ok: true; statuses: Record<string, z.infer<typeof AttendanceStatusSchema>> } | { ok: false; error: string }> {
+  const parsed = DaySchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'Invalid request.' }
+  const { supabase, authorized } = await requireAttendanceCaller()
+  if (!authorized) return { ok: false, error: 'Not authorized.' }
+  const { data, error } = await supabase.from('attendance_records').select('student_id, status')
+    .eq('class_date', parsed.data.classDate).eq('subject', '').in('student_id', parsed.data.studentIds)
+  if (error) return { ok: false, error: 'Could not load that day. Please try again.' }
+  return { ok: true, statuses: Object.fromEntries((data ?? []).map((r) => [r.student_id, AttendanceStatusSchema.parse(r.status)])) }
+}

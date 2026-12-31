@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Plus, X, Users, BookOpen } from 'lucide-react'
+import { ArrowLeft, Plus, X, Users, BookOpen, Pencil } from 'lucide-react'
 import { GRADES } from '@/lib/students/constants'
-import { createSubjectAction, removeSubjectAction, type Subject } from '@/lib/actions/subjects'
+import { createSubjectAction, removeSubjectAction, renameSubjectAction, type Subject } from '@/lib/actions/subjects'
 import SubjectEnrollmentDrawer from '@/components/dashboard/SubjectEnrollmentDrawer'
 
 const TYPE_STYLE: Record<Subject['type'], string> = {
@@ -47,8 +47,16 @@ export default function SuperAdminSubjectsContent({ initialSubjects, basePath = 
     setAddingForGrade(null)
   }
 
+  async function handleRename(subject: Subject) {
+    const next = window.prompt(`Rename ${subject.name} (Grade ${subject.gradeLevel})`, subject.name)?.trim()
+    if (!next || next === subject.name) return
+    const outcome = await renameSubjectAction({ id: subject.id, name: next })
+    if (!outcome.ok) { window.alert(outcome.error); return }
+    setSubjects((prev) => prev.map((s) => (s.id === subject.id ? { ...s, name: next } : s)))
+  }
+
   async function handleRemove(subject: Subject) {
-    if (!confirm(`Remove ${subject.name} from Grade ${subject.gradeLevel}? Existing tests and marks recorded against it are kept.`)) return
+    if (!confirm(`Remove ${subject.name} from Grade ${subject.gradeLevel}? Its marks stay on record but will no longer appear on report cards or portals.`)) return
     setRemovingId(subject.id)
     const outcome = await removeSubjectAction({ id: subject.id })
     setRemovingId(null)
@@ -121,6 +129,9 @@ export default function SuperAdminSubjectsContent({ initialSubjects, basePath = 
                             <Users size={12} />
                           </button>
                         )}
+                        <button onClick={() => handleRename(s)} title="Rename subject" className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/60 transition-colors">
+                          <Pencil size={11} />
+                        </button>
                         <button onClick={() => handleRemove(s)} disabled={removingId === s.id} title="Remove subject" className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/60 transition-colors disabled:opacity-50">
                           <X size={12} />
                         </button>
